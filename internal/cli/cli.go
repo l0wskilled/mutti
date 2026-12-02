@@ -114,6 +114,7 @@ func newRoot(d Deps, p *printer) *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&p.json, "json", false, "print machine-readable JSON")
+	root.PersistentFlags().BoolVar(&d.App.Verbose, "verbose", false, "show what hooks print as they run, not only when one fails")
 	// Applied by dirFromArgs before parsing; declared here for --help and validation.
 	root.PersistentFlags().StringP("dir", "C", "", "run as if mutti was started in this directory")
 	// With --json, stdout carries the JSON result alone: what hooks and commands print goes to

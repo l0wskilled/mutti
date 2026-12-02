@@ -58,8 +58,11 @@ type App struct {
 	Dirs    home.Dirs
 	Host    Host
 	IO      compose.IO // streams of commands run on the user's behalf
-	Domain  string     // base domain for hostnames, e.g. "localhost"
-	Version string     // mutti's release, e.g. "0.3.2"; "dev" or empty for a build of no release
+	// Verbose shows what hooks print as they run; otherwise each hook prints one status line,
+	// and its output only when it fails.
+	Verbose bool
+	Domain  string // base domain for hostnames, e.g. "localhost"
+	Version string // mutti's release, e.g. "0.3.2"; "dev" or empty for a build of no release
 	Now     func() time.Time
 	// Probe sends a GET to url with the Host header set to host and returns the status code.
 	Probe func(ctx context.Context, url, host string) (int, error)

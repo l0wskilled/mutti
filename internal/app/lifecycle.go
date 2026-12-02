@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/l0wskilled/mutti/internal/compose"
 	"github.com/l0wskilled/mutti/internal/engine"
@@ -128,7 +129,7 @@ func localDir(inst *Instance) (string, error) {
 // compose runs a Compose command and turns a non-zero exit into an Error. Compose's output
 // goes to the user as it comes; mutti keeps an eye on it to recognize failures it can explain.
 func (a *App) compose(ctx context.Context, spec compose.Spec, args ...string) error {
-	var seen tail
+	seen := tail{keep: 8 << 10}
 	streams := a.IO
 	streams.Err = io.MultiWriter(a.IO.Err, &seen)
 	code, err := a.Compose.Run(ctx, spec, streams, args...)
@@ -144,14 +145,16 @@ func (a *App) compose(ctx context.Context, spec compose.Spec, args ...string) er
 	return &Error{Code: CodeComposeFailed, Message: fmt.Sprintf("docker compose %s failed with exit code %d", args[0], code)}
 }
 
-// tail keeps the last few KiB written to it.
-type tail struct{ b []byte }
+// tail keeps the last keep bytes written to it.
+type tail struct {
+	b    []byte
+	keep int
+}
 
 func (t *tail) Write(p []byte) (int, error) {
-	const keep = 8 << 10
 	t.b = append(t.b, p...)
-	if len(t.b) > keep {
-		t.b = t.b[len(t.b)-keep:]
+	if len(t.b) > t.keep {
+		t.b = t.b[len(t.b)-t.keep:]
 	}
 	return len(p), nil
 }
@@ -504,7 +507,7 @@ func (a *App) runHooks(ctx context.Context, inst *Instance, spec compose.Spec, k
 		}
 		args := append([]string{"exec", "-T"}, uargs...)
 		args = append(args, h.Service, "sh", "-c", h.Run)
-		code, err := a.Compose.Run(ctx, spec, a.IO, args...)
+		code, err := a.runHook(ctx, spec, fmt.Sprintf("%s %d/%d %s", kind, i+1, len(hooks), h.Service), args)
 		if err != nil {
 			return err
 		}
@@ -521,6 +524,28 @@ func (a *App) runHooks(ctx context.Context, inst *Instance, spec compose.Spec, k
 		}
 	}
 	return nil
+}
+
+// runHook runs one hook's docker compose exec. Unless verbose, it prints a status line named
+// after the hook instead of the output, which follows the line only when the hook fails.
+func (a *App) runHook(ctx context.Context, spec compose.Spec, name string, args []string) (int, error) {
+	if a.Verbose {
+		return a.Compose.Run(ctx, spec, a.IO, args...)
+	}
+	fmt.Fprintf(a.IO.Err, "mutti: %s ... ", name)
+	output := tail{keep: 256 << 10}
+	start := a.Now()
+	code, err := a.Compose.Run(ctx, spec, compose.IO{In: a.IO.In, Out: &output, Err: &output}, args...)
+	if err == nil && code == 0 {
+		fmt.Fprintf(a.IO.Err, "ok %s\n", a.Now().Sub(start).Round(100*time.Millisecond))
+		return 0, nil
+	}
+	kept := output.String()
+	if kept != "" && !strings.HasSuffix(kept, "\n") {
+		kept += "\n" // so the error that follows starts a line of its own
+	}
+	fmt.Fprintf(a.IO.Err, "failed\n%s", kept)
+	return code, err
 }
 
 // userArgs returns the `docker compose exec` flags that run a command as the configured user,

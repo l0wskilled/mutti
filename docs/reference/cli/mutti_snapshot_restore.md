@@ -18,8 +18,9 @@ mutti snapshot restore <name> [flags]
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string          run as if mutti was started in this directory
-      --json[=true|false]   print machine-readable JSON
+  -C, --dir string             run as if mutti was started in this directory
+      --json[=true|false]      print machine-readable JSON
+      --verbose[=true|false]   show what hooks print as they run, not only when one fails
 ```
 
 ### SEE ALSO

@@ -72,7 +72,7 @@ func (a *App) Diagnose(ctx context.Context, dir string, services ...string) ([]D
 			return nil, engineErr(err)
 		}
 		diag := diagnosis(c, d.Runtime, done[c.ID])
-		var logs tail
+		logs := tail{keep: 8 << 10}
 		_, _ = a.Compose.Run(ctx, spec, compose.IO{Out: &logs, Err: &logs}, "logs", "--no-color", "--tail", fmt.Sprint(diagnoseLogLines), diag.Service)
 		diag.Logs = logs.String()
 		out = append(out, diag)

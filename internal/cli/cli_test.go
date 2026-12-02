@@ -899,6 +899,10 @@ func TestJSONStdoutHoldsOnlyJSON(t *testing.T) {
 
 	out := w.mustRun("up", "--json")
 	decode[map[string]any](t, out)
+	if appOut.Len() != 0 || !strings.Contains(appErr.String(), "mutti: post-up 1/1 web ... ok") {
+		t.Fatalf("hook status: stdout %q, stderr %q", appOut, appErr)
+	}
+	decode[map[string]any](t, w.mustRun("up", "--json", "--verbose"))
 	if appOut.Len() != 0 || !strings.Contains(appErr.String(), "hook says hi") {
 		t.Fatalf("hook output: stdout %q, stderr %q", appOut, appErr)
 	}

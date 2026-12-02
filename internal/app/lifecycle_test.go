@@ -879,6 +879,40 @@ func TestHookMarkerFailures(t *testing.T) {
 }
 
 // seedRuns counts the runs of the bootstrap hook "seed".
+func TestHooksPrintAStatusLineAndTheirOutputOnlyWhenTheyFail(t *testing.T) {
+	root := newRepo(t, "shop")
+	h := newHarness(t, hookModel())
+	var out strings.Builder
+	h.app.IO.Out, h.app.IO.Err = &out, &out
+	h.compose.Stdout = func(args []string) string {
+		return map[string]string{"seed": "seeding\n", "warm": "warming"}[args[len(args)-1]]
+	}
+	h.compose.Exit = func(args []string) int { return map[string]int{"warm": 2}[args[len(args)-1]] }
+
+	if _, err := h.app.Up(ctx, root, UpOptions{}); appErrCode(err) != CodeHookFailed {
+		t.Fatalf("up: %v", err)
+	}
+	got := out.String()
+	for _, want := range []string{"mutti: bootstrap 1/1 worker ... ok 0s\n", "mutti: post-up 1/1 web ... failed\nwarming\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "seeding") {
+		t.Errorf("output of a hook that succeeded:\n%s", got)
+	}
+
+	out.Reset()
+	h.app.Verbose = true
+	h.compose.Exit = nil
+	if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); !strings.Contains(got, "warming") || strings.Contains(got, "post-up 1/1") {
+		t.Errorf("verbose streams the output instead:\n%s", got)
+	}
+}
+
 func seedRuns(h *harness) int {
 	n := 0
 	for _, args := range h.compose.RunsWith("exec") {
