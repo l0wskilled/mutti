@@ -148,6 +148,8 @@ func (a *App) RouterCheck(ctx context.Context) Check {
 		return check(CheckWarn, "not created yet", "it starts with the first mutti up")
 	case c.Labels[router.LabelVersion] != router.Spec(s).Labels[router.LabelVersion]:
 		return check(CheckWarn, addr+", outdated", "mutti up or mutti router restart replaces it")
+	case c.State != "running" && c.Runtime.Error != "":
+		return check(CheckFail, addr+", cannot start: "+c.Runtime.Error, portsHint)
 	case c.State != "running":
 		return check(CheckWarn, addr+", "+c.State, "mutti up or mutti router restart starts it")
 	}

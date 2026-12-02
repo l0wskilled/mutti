@@ -415,13 +415,16 @@ func (a *App) ensureRouter(ctx context.Context, s router.Settings, r rendered) (
 			return "", &Error{
 				Code:    CodeRouterFailed,
 				Message: fmt.Sprintf("cannot start the router on 127.0.0.1:%d and :%d", s.HTTPPort, s.HTTPSPort),
-				Hint:    "another program probably uses these ports; stop it, or pick others with MUTTI_HTTP_PORT and MUTTI_HTTPS_PORT",
+				Hint:    portsHint,
 				Err:     err,
 			}
 		}
 	}
 	return current.ID, nil
 }
+
+// portsHint tells what to do when the router cannot bind its ports.
+const portsHint = "another program probably uses these ports; stop it, or pick others with MUTTI_HTTP_PORT and MUTTI_HTTPS_PORT"
 
 func hashOf(b []byte) string {
 	sum := sha256.Sum256(b)

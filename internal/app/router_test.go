@@ -652,6 +652,11 @@ func TestDoctorRouterStates(t *testing.T) {
 	if c := check(h); c.Status != CheckWarn || !strings.HasSuffix(c.Detail, "exited") {
 		t.Errorf("stopped: %+v", c)
 	}
+	bind := "driver failed programming external connectivity on endpoint mutti-router: Bind for 127.0.0.1:80 failed: port is already allocated"
+	h.eng.SetRuntime(routerDetails(t, h).ID, engine.Runtime{ExitCode: 128, Error: bind})
+	if c := check(h); c.Status != CheckFail || !strings.HasSuffix(c.Detail, "cannot start: "+bind) || c.Hint != portsHint {
+		t.Errorf("ports taken: %+v", c)
+	}
 	h.app.Host.IPv6 = true // changes the spec, so the running router is outdated
 	if c := check(h); c.Status != CheckWarn || !strings.HasSuffix(c.Detail, "outdated") {
 		t.Errorf("outdated: %+v", c)
