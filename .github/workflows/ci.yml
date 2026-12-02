@@ -26,7 +26,9 @@ jobs:
 
       # The same gates as the git hooks: format, vet, lint, unit + integration tests with the
       # coverage gate, end-to-end tests against Docker, and every platform compiles.
-      - run: make check lint cover test-e2e cross vuln
+      - run: scripts/ci-docker-pools.sh
+
+      - run: make E2E_PARALLEL=6 gate test-e2e cross vuln
 
   compat:
     runs-on: ubuntu-latest
@@ -38,4 +40,6 @@ jobs:
           go-version-file: go.mod
 
       # Integration and e2e tests against the oldest Compose mutti supports.
-      - run: make test-compat
+      - run: scripts/ci-docker-pools.sh
+
+      - run: make E2E_PARALLEL=6 test-compat

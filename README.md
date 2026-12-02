@@ -237,8 +237,8 @@ $ claude mcp add mutti -- mutti mcp
 
 ```console
 $ make hooks       # run the checks on every commit and push
-$ make check lint  # format, generated docs, vet, lint, unit tests
-$ make cover       # unit + integration tests against Docker, 100% coverage required
+$ make check       # format, generated docs, vet, unit tests
+$ make gate        # what every commit must pass: format, docs, vet, lint, unit + integration tests, 100% coverage
 $ make test-e2e    # end-to-end tests with the real binary
 $ make docs        # regenerate docs/reference
 ```

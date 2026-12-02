@@ -33,7 +33,9 @@ jobs:
             go.sum
             tools/go.sum
 
-      - run: make check lint cover test-e2e cross vuln
+      - run: scripts/ci-docker-pools.sh
+
+      - run: make E2E_PARALLEL=6 gate test-e2e cross vuln
 
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

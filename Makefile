@@ -1,13 +1,19 @@
 TOOLS := go tool -modfile=tools/go.mod
 
-.PHONY: check fmt docs docs-check lint vuln test-integration test-e2e test-compat cover mutate build cross hooks
+.PHONY: check gate fmt docs docs-check vet lint vuln test-integration test-e2e test-compat cover mutate build cross hooks
 
-## check: fast checks for every commit (format, generated docs, vet, unit tests with race detector)
-check: fmt docs-check
+## check: fast checks while working (format, generated docs, vet, unit tests with race detector)
+check: fmt docs-check vet
+	go test -race ./...
+
+## gate: what every commit must pass; cover runs the unit tests, so they run once
+gate: fmt docs-check vet lint cover
+
+## vet: go vet with every build tag
+vet:
 	go vet ./...
 	go vet -tags integration ./...
 	go vet -tags e2e ./...
-	go test -race ./...
 
 ## fmt: fail if any file is not formatted
 fmt:
@@ -35,10 +41,11 @@ test-integration:
 	go test -race -tags integration ./...
 
 ## test-e2e: end-to-end tests with the real binary and Docker (scenarios in cmd/mutti/testdata/script, nested mode)
-# -parallel 2: every scenario creates Docker networks, and more at once exhaust the address
-# pools of a default Docker installation.
+# E2E_PARALLEL: every scenario creates Docker networks, and more than 2 at once exhaust the
+# address pools of a default Docker installation; CI widens them (scripts/ci-docker-pools.sh).
+E2E_PARALLEL ?= 2
 test-e2e:
-	go test -parallel 2 -tags e2e ./cmd/mutti
+	go test -parallel $(E2E_PARALLEL) -tags e2e ./cmd/mutti
 
 ## test-compat: integration and e2e tests against the oldest supported Compose (COMPOSE_VERSION)
 COMPOSE_VERSION ?= 2.24.4
