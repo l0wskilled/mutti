@@ -134,7 +134,7 @@ func newRoot(d Deps, p *printer) *cobra.Command {
 		initCmd(&d, p), upCmd(&d, p), stopCmd(&d, p), restartCmd(&d, p), downCmd(&d, p), destroyCmd(&d, p),
 		listCmd(&d, p), eventsCmd(&d, p), logsCmd(&d), execCmd(&d), composeCmd(&d),
 		tidyCmd(&d, p), renameCmd(&d, p), doctorCmd(&d, p), routerCmd(&d, p), trustCmd(&d, p), worktreeCmd(&d, p),
-		resetCmd(&d, p), urlCmd(&d, p), openCmd(&d, p), shellCmd(&d), statusCmd(&d, p), diagnoseCmd(&d, p), envCmd(&d, p), promptCmd(&d), attachCmd(&d, p), runCmd(&d, p), runIDCmd(&d), sweepCmd(&d, p), mcpCmd(&d), serveCmd(&d),
+		resetCmd(&d, p), urlCmd(&d, p), openCmd(&d, p), shellCmd(&d), statusCmd(&d, p), diagnoseCmd(&d, p), envCmd(&d, p), promptCmd(&d), attachCmd(&d, p), runCmd(&d, p), runIDCmd(&d), sweepCmd(&d, p), snapshotCmd(&d, p), mcpCmd(&d), serveCmd(&d),
 		tuiCmd(&d, func() []*cobra.Command { return root.Commands() }),
 	}
 	root.AddGroup(&cobra.Group{ID: "builtin", Title: "Commands:"}, &cobra.Group{ID: "custom", Title: "Project commands (.mutti/commands):"})
@@ -435,6 +435,87 @@ func destroyCmd(d *Deps, p *printer) *cobra.Command {
 		},
 	}
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask for confirmation")
+	return c
+}
+
+func snapshotCmd(d *Deps, p *printer) *cobra.Command {
+	c := &cobra.Command{Use: "snapshot", Short: "Save the instance's data and go back to it later"}
+	c.AddCommand(&cobra.Command{
+		Use:   "save <name>",
+		Short: "Copy the instance's volumes into a snapshot, replacing one of the same name",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			snap, err := d.App.SnapshotSave(c.Context(), d.Dir, args[0])
+			if err != nil {
+				return err
+			}
+			p.result(snap, func(w io.Writer) {
+				fmt.Fprintf(w, "Saved snapshot %s: %s\n", snap.Name, strings.Join(snap.Volumes, ", "))
+			})
+			return nil
+		},
+	})
+	c.AddCommand(&cobra.Command{
+		Use:   "list",
+		Short: "List the instance's snapshots",
+		Args:  cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			list, err := d.App.Snapshots(c.Context(), d.Dir)
+			if err != nil {
+				return err
+			}
+			p.result(list, func(w io.Writer) {
+				if len(list) == 0 {
+					fmt.Fprintln(w, "No snapshots.")
+					return
+				}
+				tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+				fmt.Fprintln(tw, "NAME\tCREATED\tVOLUMES")
+				for _, s := range list {
+					fmt.Fprintf(tw, "%s\t%s\t%s\n", s.Name, s.Created.Local().Format(time.DateTime), strings.Join(s.Volumes, ", "))
+				}
+				_ = tw.Flush()
+			})
+			return nil
+		},
+	})
+	var opts app.UpOptions
+	var yes bool
+	restore := &cobra.Command{
+		Use:   "restore <name>",
+		Short: "Replace the instance's data with a snapshot and start it again",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			if err := confirmDestruction(d, yes, "snapshot restore", "Replace all data of this instance with snapshot "+args[0]+"?"); err != nil {
+				return err
+			}
+			res, err := d.App.SnapshotRestore(c.Context(), d.Dir, args[0], opts)
+			if err != nil {
+				return err
+			}
+			p.result(map[string]any{"instance": toJSON(res.Instance), "url": res.URL}, func(w io.Writer) {
+				fmt.Fprintf(w, "%s is back at snapshot %s and up.\n", res.Instance.Name, args[0])
+			})
+			return nil
+		},
+	}
+	selectionFlags(restore, &opts.Selection)
+	restore.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask for confirmation")
+	c.AddCommand(restore)
+	c.AddCommand(&cobra.Command{
+		Use:   "rm <name>",
+		Short: "Delete a snapshot",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			if err := d.App.SnapshotRemove(c.Context(), d.Dir, args[0]); err != nil {
+				return err
+			}
+			p.result(map[string]any{"removed": args[0]}, func(w io.Writer) {
+				fmt.Fprintf(w, "Removed snapshot %s.\n", args[0])
+			})
+			return nil
+		},
+	})
 	return c
 }
 
@@ -1260,7 +1341,8 @@ func mcpCmd(d *Deps) *cobra.Command {
 The agent gets tools to start and inspect environments (list, status, url, logs, diagnose, up,
 stop, restart, down), to run commands in services (exec, compose) and against throwaway copies
 (run), to work in parallel in worktrees with environments of their own (worktree_add,
-worktree_remove), to reset, destroy, tidy and sweep, and to run the project's own commands
+worktree_remove), to save and restore snapshots of the data (snapshot_save, snapshots,
+snapshot_restore, snapshot_remove), to reset, destroy, tidy and sweep, and to run the project's own commands
 (commands, command). Everything the CLI does but the terminal UI, the web UI, shell and trust,
 which need a person. Register it with your agent, e.g.:
 

@@ -35,6 +35,10 @@ func (s *server) addManageTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{Name: "router_restart", Description: "Recreate the machine-wide router container; every environment's URLs are briefly gone.", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no}}, s.routerRestart)
 	mcp.AddTool(srv, &mcp.Tool{Name: "attach", Description: "Connect the container mutti runs in to the environment's network, so it reaches services by name; detach disconnects again.", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no, IdempotentHint: true}}, s.attach)
 	mcp.AddTool(srv, &mcp.Tool{Name: "open", Description: "Open the environment, or a service, in the user's browser.", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no}}, s.open)
+	mcp.AddTool(srv, &mcp.Tool{Name: "snapshot_save", Description: "Copy the environment's data (its volumes) into a named snapshot, replacing one of the same name.", Annotations: &mcp.ToolAnnotations{DestructiveHint: &no}}, s.snapshotSave)
+	mcp.AddTool(srv, &mcp.Tool{Name: "snapshots", Description: "List the environment's snapshots.", Annotations: readOnly}, s.snapshots)
+	mcp.AddTool(srv, &mcp.Tool{Name: "snapshot_restore", Description: "Replace the environment's data with a snapshot and start it again.", Annotations: destructive}, s.snapshotRestore)
+	mcp.AddTool(srv, &mcp.Tool{Name: "snapshot_remove", Description: "Delete a snapshot of the environment.", Annotations: destructive}, s.snapshotRemove)
 	mcp.AddTool(srv, &mcp.Tool{Name: "commands", Description: "List the project's own commands (.mutti/commands) and the user's (~/.mutti/commands), with where they run.", Annotations: readOnly}, s.commands)
 	mcp.AddTool(srv, &mcp.Tool{Name: "command", Description: "Run one of the project's own commands (see commands) and return its output and exit code.", Annotations: destructive}, s.command)
 }
@@ -344,4 +348,53 @@ func (s *server) command(ctx context.Context, _ *mcp.CallToolRequest, in Command
 		return nil, Exited{}, toolErr(withOutput(err, out))
 	}
 	return nil, Exited{ExitCode: code, Output: out.text(), Truncated: out.cut()}, nil
+}
+
+// SnapshotInput names a snapshot of a worktree's environment.
+type SnapshotInput struct {
+	Dir  string `json:"dir,omitempty" jsonschema:"worktree directory, absolute or relative to where mutti mcp runs; default: that directory"`
+	Name string `json:"name" jsonschema:"name of the snapshot, lower case letters, digits and '-'"`
+}
+
+// Snapshots are an environment's snapshots.
+type Snapshots struct {
+	Snapshots []app.Snapshot `json:"snapshots"`
+}
+
+func (s *server) snapshotSave(ctx context.Context, _ *mcp.CallToolRequest, in SnapshotInput) (*mcp.CallToolResult, *app.Snapshot, error) {
+	a, out := s.call()
+	snap, err := a.SnapshotSave(ctx, s.resolve(in.Dir), in.Name)
+	if err != nil {
+		return nil, nil, toolErr(withOutput(err, out))
+	}
+	return nil, snap, nil
+}
+
+func (s *server) snapshots(ctx context.Context, _ *mcp.CallToolRequest, in Where) (*mcp.CallToolResult, Snapshots, error) {
+	list, err := s.app.Snapshots(ctx, s.resolve(in.Dir))
+	if err != nil {
+		return nil, Snapshots{}, toolErr(err)
+	}
+	return nil, Snapshots{Snapshots: list}, nil
+}
+
+func (s *server) snapshotRestore(ctx context.Context, _ *mcp.CallToolRequest, in SnapshotInput) (*mcp.CallToolResult, Started, error) {
+	a, out := s.call()
+	res, err := a.SnapshotRestore(ctx, s.resolve(in.Dir), in.Name, app.UpOptions{})
+	if err != nil {
+		return nil, Started{}, toolErr(withOutput(err, out))
+	}
+	return nil, started(res, out), nil
+}
+
+// RemovedSnapshot names a deleted snapshot.
+type RemovedSnapshot struct {
+	Name string `json:"name"`
+}
+
+func (s *server) snapshotRemove(ctx context.Context, _ *mcp.CallToolRequest, in SnapshotInput) (*mcp.CallToolResult, RemovedSnapshot, error) {
+	if err := s.app.SnapshotRemove(ctx, s.resolve(in.Dir), in.Name); err != nil {
+		return nil, RemovedSnapshot{}, toolErr(err)
+	}
+	return nil, RemovedSnapshot{Name: in.Name}, nil
 }

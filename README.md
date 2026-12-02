@@ -94,6 +94,7 @@ its API on one origin, a full stack with database, hooks and tests, and project 
 | `mutti worktree add <name>` | new worktree next to the main one, started (`--data-from main` copies the data) |
 | `mutti worktree remove <name>` | remove instance and worktree; refuses while you have uncommitted changes |
 | `mutti reset` | delete the data and start fresh |
+| `mutti snapshot save` / `restore <name>` | keep the data (the volumes) and go back to it later; `list`, `rm` |
 | `mutti run -- <cmd>` | run a command against a throwaway instance, removed afterwards |
 | `mutti tidy` | remove instances of deleted worktrees, `--idle 24h` also stops unused ones; shows them first, acts with `--yes` |
 | `mutti doctor` | check Docker, Compose, router, HTTPS and this project |

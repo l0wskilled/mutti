@@ -737,38 +737,38 @@ func TestPostUpHookRunsWhenItsFilesChanged(t *testing.T) {
 	}
 }
 
-// hookVolumesFail fails one volume method, only where it touches hook markers.
-type hookVolumesFail struct {
+// volumesFail fails one volume method, only for names or filters containing about.
+type volumesFail struct {
 	engine.Engine
-	method string
+	method, about string
 }
 
-func (e hookVolumesFail) fails(method, about string) bool {
-	return e.method == method && strings.Contains(about, "hook")
+func (e volumesFail) fails(method, about string) bool {
+	return e.method == method && strings.Contains(about, e.about)
 }
 
-func (e hookVolumesFail) InspectVolume(ctx context.Context, name string) (engine.Volume, bool, error) {
+func (e volumesFail) InspectVolume(ctx context.Context, name string) (engine.Volume, bool, error) {
 	if e.fails("InspectVolume", name) {
 		return engine.Volume{}, false, engine.ErrUnavailable
 	}
 	return e.Engine.InspectVolume(ctx, name)
 }
 
-func (e hookVolumesFail) CreateVolume(ctx context.Context, name string, labels map[string]string) (engine.Volume, error) {
+func (e volumesFail) CreateVolume(ctx context.Context, name string, labels map[string]string) (engine.Volume, error) {
 	if e.fails("CreateVolume", name) {
 		return engine.Volume{}, engine.ErrUnavailable
 	}
 	return e.Engine.CreateVolume(ctx, name, labels)
 }
 
-func (e hookVolumesFail) RemoveVolume(ctx context.Context, name string) error {
+func (e volumesFail) RemoveVolume(ctx context.Context, name string) error {
 	if e.fails("RemoveVolume", name) {
 		return engine.ErrUnavailable
 	}
 	return e.Engine.RemoveVolume(ctx, name)
 }
 
-func (e hookVolumesFail) ListVolumes(ctx context.Context, filters ...string) ([]engine.Volume, error) {
+func (e volumesFail) ListVolumes(ctx context.Context, filters ...string) ([]engine.Volume, error) {
 	if e.fails("ListVolumes", strings.Join(filters, ",")) {
 		return nil, engine.ErrUnavailable
 	}
@@ -791,7 +791,7 @@ func TestHookMarkerFailures(t *testing.T) {
 	for _, method := range []string{"InspectVolume", "ListVolumes", "RemoveVolume", "CreateVolume"} {
 		t.Run(method, func(t *testing.T) {
 			h := setup(t)
-			h.app.Engine = hookVolumesFail{Engine: h.eng, method: method}
+			h.app.Engine = volumesFail{Engine: h.eng, method: method, about: "hook"}
 			if _, err := h.app.Up(ctx, root, UpOptions{}); appErrCode(err) != CodeDockerUnavailable {
 				t.Fatal(err)
 			}
@@ -799,14 +799,14 @@ func TestHookMarkerFailures(t *testing.T) {
 	}
 	t.Run("reset", func(t *testing.T) {
 		h := setup(t)
-		h.app.Engine = hookVolumesFail{Engine: h.eng, method: "ListVolumes"}
+		h.app.Engine = volumesFail{Engine: h.eng, method: "ListVolumes", about: "hook"}
 		if _, err := h.app.Reset(ctx, root, UpOptions{}); appErrCode(err) != CodeDockerUnavailable {
 			t.Fatal(err)
 		}
 	})
 	t.Run("destroy", func(t *testing.T) {
 		h := setup(t)
-		h.app.Engine = hookVolumesFail{Engine: h.eng, method: "RemoveVolume"}
+		h.app.Engine = volumesFail{Engine: h.eng, method: "RemoveVolume", about: "hook"}
 		if _, err := h.app.Destroy(ctx, root); appErrCode(err) != CodeDockerUnavailable {
 			t.Fatal(err)
 		}

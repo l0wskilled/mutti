@@ -52,10 +52,8 @@ func (a *App) markHook(ctx context.Context, inst *Instance, marker, key string) 
 	if err != nil {
 		return engineErr(err)
 	}
-	for _, v := range old {
-		if err := a.Engine.RemoveVolume(ctx, v.Name); err != nil {
-			return engineErr(err)
-		}
+	if err := a.removeVolumes(ctx, old); err != nil {
+		return err
 	}
 	labels := a.labels(inst, RoleHook)
 	labels[labelHook] = key
@@ -71,10 +69,5 @@ func (a *App) removeHookMarkers(ctx context.Context, instance string) error {
 	if err != nil {
 		return engineErr(err)
 	}
-	for _, v := range markers {
-		if err := a.Engine.RemoveVolume(ctx, v.Name); err != nil {
-			return engineErr(err)
-		}
-	}
-	return nil
+	return a.removeVolumes(ctx, markers)
 }

@@ -956,7 +956,7 @@ func TestMCPServesOverTheCommandsStreams(t *testing.T) {
 	slices.Sort(names)
 	if !slices.Equal(names, []string{
 		"attach", "command", "commands", "compose", "destroy", "diagnose", "doctor", "down", "env", "exec", "init", "list", "logs", "open",
-		"rename", "reset", "restart", "router_restart", "router_status", "run", "status", "stop", "sweep", "tidy", "up", "url", "worktree_add", "worktree_remove",
+		"rename", "reset", "restart", "router_restart", "router_status", "run", "snapshot_remove", "snapshot_restore", "snapshot_save", "snapshots", "status", "stop", "sweep", "tidy", "up", "url", "worktree_add", "worktree_remove",
 	}) {
 		t.Errorf("tools %v", names)
 	}
@@ -1252,5 +1252,35 @@ func TestStatusAndListTellWhenTheRouterIsDown(t *testing.T) {
 	}
 	if _, _, errOut := w.run(w.root, "list"); !strings.HasPrefix(errOut, want) {
 		t.Errorf("list: %q", errOut)
+	}
+}
+
+func TestSnapshotCommands(t *testing.T) {
+	w := newWorld(t)
+	w.eng.AddImage(app.HelperImage)
+	w.mustRun("up")
+
+	if out := w.mustRun("snapshot", "save", "seeded"); out != "Saved snapshot seeded: data\n" {
+		t.Errorf("save: %q", out)
+	}
+	if out := w.mustRun("snapshot", "list"); !strings.HasPrefix(out, "NAME    CREATED") || !strings.Contains(out, "\nseeded  ") || !strings.HasSuffix(out, "  data\n") {
+		t.Errorf("list: %q", out)
+	}
+	if code, _, errOut := w.run(w.root, "snapshot", "restore", "seeded"); code == 0 || !strings.Contains(errOut, "pass --yes") {
+		t.Errorf("restore without --yes: %d %q", code, errOut)
+	}
+	if out := w.mustRun("snapshot", "restore", "seeded", "--yes"); out != "shop is back at snapshot seeded and up.\n" {
+		t.Errorf("restore: %q", out)
+	}
+	if out := w.mustRun("snapshot", "rm", "seeded"); out != "Removed snapshot seeded.\n" {
+		t.Errorf("rm: %q", out)
+	}
+	if out := w.mustRun("snapshot", "list"); out != "No snapshots.\n" {
+		t.Errorf("empty list: %q", out)
+	}
+	for _, args := range [][]string{{"snapshot", "save", "x"}, {"snapshot", "list"}, {"snapshot", "restore", "x", "--yes"}, {"snapshot", "rm", "x"}} {
+		if code, _, _ := w.run(t.TempDir(), args...); code == 0 {
+			t.Errorf("%v outside a project: exit 0", args)
+		}
 	}
 }

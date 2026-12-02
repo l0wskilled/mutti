@@ -219,3 +219,36 @@ func TestManageToolErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestSnapshotTools(t *testing.T) {
+	w := apptest.New(t)
+	s := connect(t, w)
+	if e := call(t, s, "up", nil, &struct{}{}); e != "" {
+		t.Fatalf("up: %s", e)
+	}
+	var snap app.Snapshot
+	if e := call(t, s, "snapshot_save", map[string]any{"name": "seeded"}, &snap); e != "" || snap.Name != "seeded" || len(snap.Volumes) == 0 {
+		t.Fatalf("snapshot_save: %s %+v", e, snap)
+	}
+	var list Snapshots
+	if e := call(t, s, "snapshots", nil, &list); e != "" || len(list.Snapshots) != 1 {
+		t.Fatalf("snapshots: %s %+v", e, list)
+	}
+	var started Started
+	if e := call(t, s, "snapshot_restore", map[string]any{"name": "seeded"}, &started); e != "" || started.Instance != "shop" {
+		t.Fatalf("snapshot_restore: %s %+v", e, started)
+	}
+	if e := call(t, s, "snapshot_remove", map[string]any{"name": "seeded"}, &struct{}{}); e != "" {
+		t.Fatalf("snapshot_remove: %s", e)
+	}
+	outside := t.TempDir()
+	for _, tool := range []string{"snapshot_save", "snapshots", "snapshot_restore", "snapshot_remove"} {
+		args := map[string]any{"dir": outside}
+		if tool != "snapshots" {
+			args["name"] = "x"
+		}
+		if e := call(t, s, tool, args, &struct{}{}); !strings.Contains(e, "no-compose-file") {
+			t.Errorf("%s outside a project: %q", tool, e)
+		}
+	}
+}

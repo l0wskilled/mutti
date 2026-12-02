@@ -39,6 +39,7 @@ mutti runs one isolated copy of your Compose project per git worktree and cleans
 * [mutti run-id](mutti_run-id.md)	 - Print a new run id (sortable, carries its time), for naming per-run resources
 * [mutti serve](mutti_serve.md)	 - Serve the web UI and HTTP API on 127.0.0.1 until interrupted
 * [mutti shell](mutti_shell.md)	 - Open a shell in a service (default: the main one), as your host user
+* [mutti snapshot](mutti_snapshot.md)	 - Save the instance's data and go back to it later
 * [mutti status](mutti_status.md)	 - Show this worktree's instance service by service
 * [mutti stop](mutti_stop.md)	 - Stop the instance's containers, or some services', and keep everything
 * [mutti sweep](mutti_sweep.md)	 - Remove leftovers of old runs, and run this project's sweep hooks

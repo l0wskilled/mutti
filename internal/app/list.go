@@ -269,6 +269,9 @@ func (a *App) purge(ctx context.Context, instance string) error {
 	if err := a.removeHookMarkers(ctx, instance); err != nil {
 		return err
 	}
+	if err := a.removeSnapshot(ctx, instance, ""); err != nil {
+		return err
+	}
 	for _, name := range append(volumeNames(volumes), bootstrapVolume(instance), claimVolume(instance)) {
 		if err := a.Engine.RemoveVolume(ctx, name); err != nil {
 			return engineErr(err)

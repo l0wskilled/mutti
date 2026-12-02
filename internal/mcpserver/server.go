@@ -21,8 +21,9 @@ URLs and ports. Start with status to see the environment of the current worktree
 exec runs commands inside a service, logs shows what services print, run executes a command
 (usually tests) against a throwaway copy with its own data. To work in parallel without touching
 the current environment, worktree_add creates a worktree with an environment of its own; pass its
-path as dir to the other tools; worktree_remove removes it again. reset, destroy, tidy and sweep
-delete data: use them only when asked to. commands lists the project's own commands, command runs
+path as dir to the other tools; worktree_remove removes it again. snapshot_save keeps the data
+to go back to with snapshot_restore. reset, destroy, tidy, sweep, snapshot_restore and
+snapshot_remove delete data: use them only when asked to. commands lists the project's own commands, command runs
 one. Errors carry a code and a hint on what to do.`
 
 // New returns the MCP server for the project at dir. Every tool call works on its own copy of a,
