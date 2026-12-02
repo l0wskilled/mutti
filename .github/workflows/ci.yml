@@ -1,7 +1,9 @@
 name: CI
 
+# Tags run the same checks in the release workflow; PR branches through pull_request.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
