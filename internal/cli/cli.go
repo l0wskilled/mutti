@@ -119,6 +119,9 @@ func newRoot(d Deps, p *printer) *cobra.Command {
 	// With --json, stdout carries the JSON result alone: what hooks and commands print goes to
 	// stderr. Passthrough commands have no JSON result; their output is the result.
 	root.PersistentPreRun = func(c *cobra.Command, _ []string) {
+		for _, ignored := range compose.Ignored(d.App.Host.Getenv) {
+			fmt.Fprintf(d.Err, "mutti: ignoring %s\n", ignored)
+		}
 		if p.json && c.Annotations[rawOutputAnnotation] == "" {
 			d.App.IO.Out = d.App.IO.Err
 		}

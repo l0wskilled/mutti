@@ -198,3 +198,11 @@ func (s *syncBuffer) String() string {
 	defer s.mu.Unlock()
 	return s.b.String()
 }
+
+func TestIgnored(t *testing.T) {
+	env := map[string]string{"COMPOSE_PROFILES": "tools", "COMPOSE_FILE": "a.yml", "KEEP": "yes"}
+	got := Ignored(func(k string) string { return env[k] })
+	if diff := cmp.Diff([]string{"COMPOSE_PROFILES: use --profile"}, got); diff != "" {
+		t.Error(diff)
+	}
+}

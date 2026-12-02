@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -55,8 +56,31 @@ type CLI struct {
 }
 
 // ownedEnv are variables mutti sets through flags. Inherited from the shell they would silently
-// change which files or project Compose uses.
-var ownedEnv = map[string]bool{"COMPOSE_FILE": true, "COMPOSE_PROJECT_NAME": true, "COMPOSE_PROFILES": true}
+// change which files or project Compose uses. Each maps to what to use instead, empty where mutti
+// reads the variable itself.
+var ownedEnv = map[string]string{
+	"COMPOSE_FILE":         "",
+	"COMPOSE_PROJECT_NAME": "mutti names the instance, mutti rename changes the name",
+	"COMPOSE_PROFILES":     "use --profile",
+}
+
+// Ignored returns "VARIABLE: what to use instead" for each set variable of the shell that mutti
+// keeps from Compose without reading it, sorted.
+func Ignored(getenv func(string) string) []string {
+	var ignored []string
+	for k, instead := range ownedEnv {
+		if instead != "" && getenv(k) != "" {
+			ignored = append(ignored, k+": "+instead)
+		}
+	}
+	slices.Sort(ignored)
+	return ignored
+}
+
+func owned(k string) bool {
+	_, ok := ownedEnv[k]
+	return ok
+}
 
 func (c CLI) command(ctx context.Context, s *Spec, args []string) (*exec.Cmd, error) {
 	bin := c.Docker
@@ -85,7 +109,7 @@ func (c CLI) command(ctx context.Context, s *Spec, args []string) (*exec.Cmd, er
 		base = cmd.Environ()
 	}
 	for _, kv := range base {
-		if k, _, _ := strings.Cut(kv, "="); !ownedEnv[k] {
+		if k, _, _ := strings.Cut(kv, "="); !owned(k) {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}

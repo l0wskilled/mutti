@@ -1225,3 +1225,16 @@ func TestTUICommand(t *testing.T) {
 		t.Errorf("no binary: %d", code)
 	}
 }
+
+func TestWarnsAboutIgnoredComposeVariables(t *testing.T) {
+	w := newWorld(t)
+	w.app.Host.Getenv = func(k string) string {
+		return map[string]string{"COMPOSE_PROJECT_NAME": "other", "COMPOSE_PROFILES": "tools", "COMPOSE_FILE": "compose.yml"}[k]
+	}
+	_, _, errOut := w.run(w.root, "env")
+	want := "mutti: ignoring COMPOSE_PROFILES: use --profile\n" +
+		"mutti: ignoring COMPOSE_PROJECT_NAME: mutti names the instance, mutti rename changes the name\n"
+	if !strings.HasPrefix(errOut, want) {
+		t.Fatalf("stderr %q", errOut)
+	}
+}
