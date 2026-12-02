@@ -45,20 +45,25 @@ func TestRender(t *testing.T) {
 	}
 	stopped := Instance{Name: "shop", MainHost: "shop.localhost", CertPEM: []byte("CERT shop"), Routes: []Route{{Service: "web", Hosts: []string{"shop.localhost"}, Port: 80}}}
 
-	config, token := Render([]Instance{feature, stopped})
+	config, tokens := Render([]Instance{feature, stopped})
 	golden(t, "render", config)
-	if token == "" || !strings.Contains(string(config), ReadyPath(token)) || strings.Contains(string(config), "CERT shop") {
-		t.Errorf("token %q, or a stopped instance got routes or a certificate", token)
+	token := tokens[feature.Name]
+	if len(tokens) != 1 || !strings.Contains(string(config), ReadyPath(token)) || strings.Contains(string(config), "CERT shop") {
+		t.Errorf("tokens %v, or a stopped instance got routes or a certificate", tokens)
 	}
 	if hosts := feature.Hosts(); !cmp.Equal(hosts, []string{"api.feature.shop.localhost", "feature.shop.localhost", "mail.feature.shop.localhost"}) {
 		t.Errorf("hosts %v", hosts)
 	}
+	other := Instance{Name: "blog", MainHost: "blog.localhost", Routes: []Route{{Service: "web", Hosts: []string{"blog.localhost"}, Port: 80, Upstreams: []string{"blog-web-1"}}}}
+	if _, more := Render([]Instance{feature, other}); more[feature.Name] != token {
+		t.Error("another instance must not change an instance's token")
+	}
 	fewer := feature
 	fewer.Routes = feature.Routes[:1]
-	if _, other := Render([]Instance{fewer}); other == token {
+	if _, changed := Render([]Instance{fewer}); changed[feature.Name] == token {
 		t.Error("different routes must get a different token")
 	}
-	if empty, _ := Render(nil); !strings.Contains(string(empty), `"services": {}`) || !strings.Contains(string(empty), ReadyHost) {
+	if empty, tokens := Render(nil); !strings.Contains(string(empty), `"services": {}`) || len(tokens) != 0 {
 		t.Errorf("empty config: %s", empty)
 	}
 }

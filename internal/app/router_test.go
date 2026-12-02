@@ -760,6 +760,30 @@ func TestPathRoutesBecomeLabels(t *testing.T) {
 	}
 }
 
+func TestUpIsReadyWhenANewerConfigurationStillRoutesIt(t *testing.T) {
+	shop, blog := newRepo(t, "shop"), newRepo(t, "blog")
+	h := newHarness(t, webModel())
+	h.app.ReadyTimeout = 300 * time.Millisecond
+	another := true
+	h.app.Probe = func(probeCtx context.Context, url, _ string) (int, error) {
+		if another { // another up replaces the configuration before this one was probed
+			another = false
+			if _, err := h.app.Up(probeCtx, blog, UpOptions{}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r, _, _ := h.eng.InspectContainer(probeCtx, defaultRouter)
+		_, path, _ := strings.Cut(url, "127.0.0.1:80")
+		if !strings.Contains(string(h.eng.Files(r.ID)[router.ConfigFile]), path) {
+			return http.StatusNotFound, nil
+		}
+		return http.StatusOK, nil
+	}
+	if _, err := h.app.Up(ctx, shop, UpOptions{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestUpWaitsForTheRouter(t *testing.T) {
 	root := newRepo(t, "shop")
 

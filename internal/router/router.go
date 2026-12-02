@@ -132,56 +132,77 @@ type certificate struct {
 // the probe while the router still runs the previous configuration.
 const ReadyHost = "mutti-ready.internal"
 
-// ReadyPath is the path under which the router answers on ReadyHost once it loaded the
-// configuration with the given token.
+// ReadyPath is the path under which the router answers on ReadyHost once it loaded a
+// configuration with the instance routes the given token stands for.
 func ReadyPath(token string) string { return "/.well-known/mutti/" + token }
 
 // Render returns the Traefik dynamic configuration of all routed instances, certificates
-// inline, and its token: a hash of the content, which the configuration also serves under
-// ReadyPath on ReadyHost. Seeing that path answer proves Traefik loaded exactly this version.
+// inline, and per routed instance a token: a hash of that instance's part, which the
+// configuration also serves under ReadyPath on ReadyHost. Seeing that path answer proves Traefik
+// routes the instance as rendered, also when a newer configuration added other instances since.
 // JSON is valid YAML, which Traefik's file provider reads; encoding/json keeps it deterministic
 // and correctly quoted.
-func Render(instances []Instance) (config []byte, token string) {
+func Render(instances []Instance) (config []byte, tokens map[string]string) {
+	d := newDynamic()
+	tokens = map[string]string{}
+	for _, in := range instances {
+		own := in.render()
+		if len(own.HTTP.Routers) == 0 {
+			continue
+		}
+		tokens[in.Name] = hash(encode(own))
+		maps.Copy(d.HTTP.Routers, own.HTTP.Routers)
+		maps.Copy(d.HTTP.Services, own.HTTP.Services)
+		d.TLS.Certificates = append(d.TLS.Certificates, own.TLS.Certificates...)
+		d.HTTP.Routers["mutti__ready__"+in.Name] = httpRouter{
+			Rule:        fmt.Sprintf("Host(`%s`) && Path(`%s`)", ReadyHost, ReadyPath(tokens[in.Name])),
+			Service:     "ping@internal",
+			EntryPoints: []string{"web"},
+		}
+	}
+	return encode(d), tokens
+}
+
+func newDynamic() dynamic {
 	var d dynamic
 	d.HTTP.Routers = map[string]httpRouter{}
 	d.HTTP.Services = map[string]httpService{}
 	d.TLS.Certificates = []certificate{}
-	for _, in := range instances {
-		routed := false
-		for _, r := range in.Routes {
-			if len(r.Upstreams) == 0 {
-				continue
-			}
-			routed = true
-			id := in.Name + "__" + r.Service
-			var rules []string
-			for _, h := range r.Hosts {
-				rules = append(rules, fmt.Sprintf("Host(`%s`)", h))
-			}
-			for _, p := range r.Paths {
-				rules = append(rules, fmt.Sprintf("(Host(`%s`) && PathPrefix(`%s`))", in.MainHost, p))
-			}
-			rule := strings.Join(rules, " || ")
-			d.HTTP.Routers[id+"__http"] = httpRouter{Rule: rule, Service: id, EntryPoints: []string{"web"}}
-			d.HTTP.Routers[id+"__https"] = httpRouter{Rule: rule, Service: id, EntryPoints: []string{"websecure"}, TLS: &struct{}{}}
+	return d
+}
 
-			var svc httpService
-			for _, u := range slices.Sorted(slices.Values(r.Upstreams)) {
-				svc.LoadBalancer.Servers = append(svc.LoadBalancer.Servers, server{URL: fmt.Sprintf("http://%s:%d", u, r.Port)})
-			}
-			d.HTTP.Services[id] = svc
+// render returns the routers, services and certificate of the instance's routes that have
+// upstreams; nothing when none has.
+func (in Instance) render() dynamic {
+	d := newDynamic()
+	routed := false
+	for _, r := range in.Routes {
+		if len(r.Upstreams) == 0 {
+			continue
 		}
-		if routed {
-			d.TLS.Certificates = append(d.TLS.Certificates, certificate{CertFile: string(in.CertPEM), KeyFile: string(in.KeyPEM)})
+		routed = true
+		id := in.Name + "__" + r.Service
+		var rules []string
+		for _, h := range r.Hosts {
+			rules = append(rules, fmt.Sprintf("Host(`%s`)", h))
 		}
+		for _, p := range r.Paths {
+			rules = append(rules, fmt.Sprintf("(Host(`%s`) && PathPrefix(`%s`))", in.MainHost, p))
+		}
+		rule := strings.Join(rules, " || ")
+		d.HTTP.Routers[id+"__http"] = httpRouter{Rule: rule, Service: id, EntryPoints: []string{"web"}}
+		d.HTTP.Routers[id+"__https"] = httpRouter{Rule: rule, Service: id, EntryPoints: []string{"websecure"}, TLS: &struct{}{}}
+
+		var svc httpService
+		for _, u := range slices.Sorted(slices.Values(r.Upstreams)) {
+			svc.LoadBalancer.Servers = append(svc.LoadBalancer.Servers, server{URL: fmt.Sprintf("http://%s:%d", u, r.Port)})
+		}
+		d.HTTP.Services[id] = svc
 	}
-	token = hash(encode(d))
-	d.HTTP.Routers["mutti__ready"] = httpRouter{
-		Rule:        fmt.Sprintf("Host(`%s`) && Path(`%s`)", ReadyHost, ReadyPath(token)),
-		Service:     "ping@internal",
-		EntryPoints: []string{"web"},
+	if routed {
+		d.TLS.Certificates = append(d.TLS.Certificates, certificate{CertFile: string(in.CertPEM), KeyFile: string(in.KeyPEM)})
 	}
-	return encode(d), token
+	return d
 }
 
 func encode(d dynamic) []byte {

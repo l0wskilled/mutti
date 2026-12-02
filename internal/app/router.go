@@ -110,7 +110,7 @@ type RouterStatus struct {
 	// Conflicts are instances left out because another one holds a hostname they need.
 	Conflicts []HostConflict `json:"conflicts,omitempty"`
 
-	token string // of the configuration the router serves (router.Render)
+	tokens map[string]string // per routed instance, of the configuration the router serves (router.Render)
 }
 
 // Router ownership.
@@ -266,7 +266,7 @@ func (a *App) Reconcile(ctx context.Context) (*RouterStatus, error) {
 	if err := a.attachRouter(ctx, routerID, networks, instances); err != nil {
 		return nil, err
 	}
-	status := &RouterStatus{Name: s.Name, HTTPPort: s.HTTPPort, HTTPSPort: s.HTTPSPort, Instances: []string{}, Conflicts: conflicts, token: r.token}
+	status := &RouterStatus{Name: s.Name, HTTPPort: s.HTTPPort, HTTPSPort: s.HTTPSPort, Instances: []string{}, Conflicts: conflicts, tokens: r.tokens}
 	for _, in := range instances {
 		if routed(in) {
 			status.Instances = append(status.Instances, in.Name)
@@ -518,11 +518,12 @@ func sortedCopy(s []string) []string {
 	return slices.Sorted(slices.Values(s))
 }
 
-// rendered is a router configuration with its token and the fingerprint of the CA it holds
+// rendered is a router configuration with its tokens and the fingerprint of the CA it holds
 // certificates of.
 type rendered struct {
-	config    []byte
-	token, ca string
+	config []byte
+	tokens map[string]string
+	ca     string
 }
 
 // renderRouter renders the router configuration for instances, with a certificate for each
@@ -571,8 +572,8 @@ func (a *App) renderRouter(s router.Settings, instances []router.Instance) (rend
 			}
 		}
 	}
-	config, token := router.Render(instances)
-	return rendered{config: config, token: token, ca: hashOf(ca.CertPEM)[:16]}, nil
+	config, tokens := router.Render(instances)
+	return rendered{config: config, tokens: tokens, ca: hashOf(ca.CertPEM)[:16]}, nil
 }
 
 // writeIfChanged writes data atomically unless the file already holds exactly that. Traefik
@@ -592,12 +593,13 @@ func writeIfChanged(path string, data []byte) error {
 	return nil
 }
 
-// waitReady waits until the router serves the configuration with the status's token for the
-// instance, so it answers as soon as up returns. On the host it asks the router's published
-// port; inside a container, where 127.0.0.1 is not the host's, a helper container on the
-// instance's ingress network asks the router there.
+// waitReady waits until the router routes the instance as the status's configuration does, so
+// it answers as soon as up returns; a newer configuration from another up counts too. On the
+// host it asks the router's published port; inside a container, where 127.0.0.1 is not the
+// host's, a helper container on the instance's ingress network asks the router there.
 func (a *App) waitReady(ctx context.Context, status *RouterStatus, inst *Instance) error {
-	url := fmt.Sprintf("http://127.0.0.1:%d%s", status.HTTPPort, router.ReadyPath(status.token))
+	ready := router.ReadyPath(status.tokens[inst.Name])
+	url := fmt.Sprintf("http://127.0.0.1:%d%s", status.HTTPPort, ready)
 	probe := a.Probe
 	if a.Host.ContainerID != "" {
 		if err := a.ensureImage(ctx, HelperImage); err != nil {
@@ -607,7 +609,7 @@ func (a *App) waitReady(ctx context.Context, status *RouterStatus, inst *Instanc
 		probe = func(ctx context.Context, _, host string) (int, error) {
 			code, err := a.Engine.RunContainer(ctx, engine.ContainerSpec{
 				Image:    HelperImage,
-				Cmd:      []string{"wget", "-q", "-T", "2", "-O", "/dev/null", "--header", "Host: " + host, "http://" + inst.Hostname + router.ReadyPath(status.token)},
+				Cmd:      []string{"wget", "-q", "-T", "2", "-O", "/dev/null", "--header", "Host: " + host, "http://" + inst.Hostname + ready},
 				Labels:   map[string]string{engine.LabelSchema: engine.SchemaVersion, engine.LabelInstance: inst.Name, engine.LabelRole: "probe"},
 				Networks: []string{ingressNetwork(inst.Name)},
 			})

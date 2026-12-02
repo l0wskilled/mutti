@@ -1,7 +1,7 @@
 {
   "http": {
     "routers": {
-      "mutti__ready": {
+      "mutti__ready__shop-feature": {
         "rule": "Host(`mutti-ready.internal`) && Path(`/.well-known/mutti/605095f31883`)",
         "service": "ping@internal",
         "entryPoints": [
