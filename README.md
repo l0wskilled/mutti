@@ -243,6 +243,6 @@ $ make test-e2e    # end-to-end tests with the real binary
 $ make docs        # regenerate docs/reference
 ```
 
-A release is a tag `vX.Y.Z` on `main`: the release workflow runs all checks, builds the archives
-and publishes them with their changelog, then posts the release to Slack (webhook in the
-`SLACK_WEBHOOK` secret).
+A release is a tag `vX.Y.Z` on `main`: the release workflow waits until CI passed on that commit,
+builds the archives and publishes them with their changelog, then posts the release to Slack
+(webhook in the `SLACK_WEBHOOK` secret).

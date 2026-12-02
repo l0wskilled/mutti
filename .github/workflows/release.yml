@@ -6,6 +6,7 @@ on:
       - "v*"
 
 permissions:
+  checks: read        # reads the CI result of the tagged commit
   contents: write
   id-token: write     # signs the provenance
   attestations: write # stores it with the repository
@@ -26,16 +27,30 @@ jobs:
             exit 1
           }
 
+      # The commit passed the same checks in CI on main; the release waits for that run
+      # instead of repeating it.
+      - name: CI must have passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 60); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" --jq '
+              [.check_runs[] | select(.name == "check" or .name == "compat")] as $runs
+              | if ($runs | length) < 2 or any($runs[]; .status != "completed") then "running"
+                elif all($runs[]; .conclusion == "success") then "passed"
+                else "failed" end')
+            case "$state" in
+              passed) exit 0 ;;
+              failed) echo "::error::CI failed on $GITHUB_SHA"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::no finished CI run on $GITHUB_SHA after 30 minutes"
+          exit 1
+
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            tools/go.sum
-
-      - run: scripts/ci-docker-pools.sh
-
-      - run: make E2E_PARALLEL=6 gate test-e2e cross vuln
 
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
