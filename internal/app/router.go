@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -420,7 +421,7 @@ func (a *App) ensureRouter(ctx context.Context, s router.Settings, r rendered) (
 			return "", &Error{
 				Code:    CodeRouterFailed,
 				Message: fmt.Sprintf("cannot start the router on 127.0.0.1:%d and :%d", s.HTTPPort, s.HTTPSPort),
-				Hint:    portsHint,
+				Hint:    a.takenPortsHint(ctx, s),
 				Err:     err,
 			}
 		}
@@ -428,8 +429,48 @@ func (a *App) ensureRouter(ctx context.Context, s router.Settings, r rendered) (
 	return current.ID, nil
 }
 
-// portsHint tells what to do when the router cannot bind its ports.
-const portsHint = "another program probably uses these ports; stop it, or pick others with MUTTI_HTTP_PORT and MUTTI_HTTPS_PORT"
+// findListener is the command that shows which program listens on two ports, per OS.
+var findListener = map[string]string{
+	"linux":   "sudo ss -ltnp '( sport = :%d or sport = :%d )'",
+	"darwin":  "sudo lsof -nP -iTCP:%d -iTCP:%d -sTCP:LISTEN",
+	"windows": `netstat -ano | findstr ":%d :%d"`,
+}
+
+// programPortsHint tells what to do when a program outside Docker holds the router's ports.
+func programPortsHint(goos string, http, https uint16) string {
+	find := ""
+	if cmd, ok := findListener[goos]; ok {
+		find = " (find it with: " + fmt.Sprintf(cmd, http, https) + ")"
+	}
+	return "another program uses these ports" + find + "; stop it, or pick others with MUTTI_HTTP_PORT and MUTTI_HTTPS_PORT"
+}
+
+// takenPortsHint tells what to do when the router cannot bind its ports. It names the running
+// containers that publish them, such as the proxy of another stack, with the command to stop
+// them; Docker knows no other program, so for those it shows how to find one.
+func (a *App) takenPortsHint(ctx context.Context, s router.Settings) string {
+	containers, _ := a.Engine.ListContainers(ctx) // without them, the hint for other programs
+	var names, holders []string
+	for _, c := range containers {
+		if c.Name == s.Name || c.State != "running" || !slices.ContainsFunc(c.Ports, func(p engine.Port) bool { return p.HostPort == s.HTTPPort || p.HostPort == s.HTTPSPort }) {
+			continue
+		}
+		names = append(names, c.Name)
+		holder := c.Name
+		if project := c.Labels[engine.LabelComposeProject]; project != "" {
+			holder += " (Compose project " + project + ")"
+		}
+		holders = append(holders, holder)
+	}
+	switch len(holders) {
+	case 0:
+		return programPortsHint(runtime.GOOS, s.HTTPPort, s.HTTPSPort)
+	case 1:
+		return fmt.Sprintf("%s publishes these ports: stop it with docker stop %s, or pick others with MUTTI_HTTP_PORT and MUTTI_HTTPS_PORT", holders[0], names[0])
+	}
+	return fmt.Sprintf("%s and %s publish these ports: stop them with docker stop %s, or pick others with MUTTI_HTTP_PORT and MUTTI_HTTPS_PORT",
+		strings.Join(holders[:len(holders)-1], ", "), holders[len(holders)-1], strings.Join(names, " "))
+}
 
 func hashOf(b []byte) string {
 	sum := sha256.Sum256(b)

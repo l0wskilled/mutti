@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -311,8 +312,21 @@ func TestReconcileFailures(t *testing.T) {
 		h.eng.FailOn = map[string]error{"StartContainer": errors.New("address already in use")}
 		_, err := h.app.Reconcile(ctx)
 		var e *Error
-		if !errors.As(err, &e) || e.Code != CodeRouterFailed || !strings.Contains(e.Hint, "MUTTI_HTTP_PORT") {
+		if !errors.As(err, &e) || e.Code != CodeRouterFailed || e.Hint != programPortsHint(runtime.GOOS, 80, 443) {
 			t.Fatal(err)
+		}
+		for _, c := range []engine.Container{
+			{Name: "edge-traefik-1", State: "running", Labels: map[string]string{engine.LabelComposeProject: "edge"}, Ports: []engine.Port{{HostPort: 80}, {HostPort: 443}}},
+			{Name: "proxy", State: "running", Ports: []engine.Port{{HostPort: 443}}},
+			{Name: "db", State: "running", Ports: []engine.Port{{HostPort: 5432}}},
+			{Name: "old", State: "exited", Ports: []engine.Port{{HostPort: 80}}},
+		} {
+			h.eng.AddContainer(c)
+		}
+		_, err = h.app.Reconcile(ctx)
+		want := "edge-traefik-1 (Compose project edge) and proxy publish these ports: stop them with docker stop edge-traefik-1 proxy, or pick others with MUTTI_HTTP_PORT and MUTTI_HTTPS_PORT"
+		if !errors.As(err, &e) || e.Hint != want {
+			t.Fatalf("hint %q", e.Hint)
 		}
 	})
 	t.Run("outdated router not removable", func(t *testing.T) {
@@ -632,6 +646,22 @@ func TestEnsureIngressFailure(t *testing.T) {
 	}
 }
 
+func TestProgramPortsHintShowsHowToFindTheProgram(t *testing.T) {
+	for goos, find := range map[string]string{
+		"linux":   "sudo ss -ltnp '( sport = :8080 or sport = :8443 )'",
+		"darwin":  "sudo lsof -nP -iTCP:8080 -iTCP:8443 -sTCP:LISTEN",
+		"windows": `netstat -ano | findstr ":8080 :8443"`,
+	} {
+		want := "another program uses these ports (find it with: " + find + "); stop it, or pick others with MUTTI_HTTP_PORT and MUTTI_HTTPS_PORT"
+		if got := programPortsHint(goos, 8080, 8443); got != want {
+			t.Errorf("%s: %q", goos, got)
+		}
+	}
+	if got := programPortsHint("plan9", 80, 443); got != "another program uses these ports; stop it, or pick others with MUTTI_HTTP_PORT and MUTTI_HTTPS_PORT" {
+		t.Errorf("elsewhere: %q", got)
+	}
+}
+
 func TestDoctorRouterStates(t *testing.T) {
 	check := func(h *harness) Check {
 		r := &Report{}
@@ -654,8 +684,12 @@ func TestDoctorRouterStates(t *testing.T) {
 	}
 	bind := "driver failed programming external connectivity on endpoint mutti-router: Bind for 127.0.0.1:80 failed: port is already allocated"
 	h.eng.SetRuntime(routerDetails(t, h).ID, engine.Runtime{ExitCode: 128, Error: bind})
-	if c := check(h); c.Status != CheckFail || !strings.HasSuffix(c.Detail, "cannot start: "+bind) || c.Hint != portsHint {
+	if c := check(h); c.Status != CheckFail || !strings.HasSuffix(c.Detail, "cannot start: "+bind) || c.Hint != programPortsHint(runtime.GOOS, 80, 443) {
 		t.Errorf("ports taken: %+v", c)
+	}
+	h.eng.AddContainer(engine.Container{Name: "edge", State: "running", Ports: []engine.Port{{HostPort: 80}}})
+	if c := check(h); !strings.HasPrefix(c.Hint, "edge publishes these ports: stop it with docker stop edge,") {
+		t.Errorf("ports taken by a container: %+v", c)
 	}
 	h.app.Host.IPv6 = true // changes the spec, so the running router is outdated
 	if c := check(h); c.Status != CheckWarn || !strings.HasSuffix(c.Detail, "outdated") {
