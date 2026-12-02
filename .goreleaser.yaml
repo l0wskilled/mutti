@@ -29,10 +29,27 @@ snapshot:
 changelog:
   use: git
   sort: asc
+  abbrev: -1
+  # The Conventional Commit type picks the group and is cut from the line.
+  format: '{{ trimprefix (trimprefix (trimprefix .Message "feat: ") "fix: ") "build(deps): " }}'
+  filters:
+    exclude: ['^(ci|test|docs|refactor|style|chore)(\(.*\))?!?:']
+  groups:
+    - title: New
+      regexp: '^feat(\(.*\))?!?:'
+      order: 0
+    - title: Fixed
+      regexp: '^fix(\(.*\))?!?:'
+      order: 1
+    - title: Dependencies
+      regexp: '^build\(deps\):'
+      order: 2
+    - title: Other
+      order: 3
 
 announce:
   slack:
     enabled: true
     message_template: |-
       mutti {{ .Tag }} ist raus: {{ .ReleaseURL }}
-      {{ reverseFilter .ReleaseNotes "^## Changelog" }}
+      {{ replace (reverseFilter .ReleaseNotes "^## Changelog") "### " "" }}
