@@ -74,11 +74,12 @@ mutate:
 build:
 	CGO_ENABLED=0 go build -trimpath -o bin/mutti ./cmd/mutti
 
-## cross: make sure every supported platform compiles
+## cross: make sure every supported platform compiles, tests included
 cross:
 	@for p in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do \
 		echo "build $$p"; GOOS=$${p%/*} GOARCH=$${p#*/} CGO_ENABLED=0 go build -o /dev/null ./... || exit 1; \
 	done
+	@for os in darwin windows; do echo "vet $$os"; GOOS=$$os CGO_ENABLED=0 go vet ./... || exit 1; done
 
 ## hooks: run checks on commit and push
 hooks:
