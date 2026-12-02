@@ -107,7 +107,7 @@
             "description": "Hook is one command."
           },
           "type": "array",
-          "description": "Once per instance, after its first successful up."
+          "description": "Once per instance, after its first successful up, all hooks in one go: an up of some services\nalso starts the services these hooks run in, except those of a profile not enabled."
         },
         "post-up": {
           "items": {

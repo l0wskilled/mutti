@@ -148,16 +148,16 @@ func (a *App) runIn(ctx context.Context, inst *Instance, opts RunOptions, res *R
 	if err != nil {
 		return 0, err
 	}
-	if err := a.compose(ctx, spec, upArgs(opts.Build, opts.Services)...); err != nil {
+	if err := a.compose(ctx, spec, upArgs(opts.Build, a.withBootstrapServices(inst, spec, opts.Services))...); err != nil {
 		return 0, err
 	}
 	if err := a.saveSelection(inst, opts.Selection); err != nil {
 		return 0, err
 	}
-	if _, err := a.runHooks(ctx, inst, spec, "bootstrap", inst.Config.Hooks.Bootstrap); err != nil {
+	if err := a.runBootstrap(ctx, inst, spec); err != nil {
 		return 0, err
 	}
-	if _, err := a.runHooks(ctx, inst, spec, "post-up", inst.Config.Hooks.PostUp); err != nil {
+	if err := a.runHooks(ctx, inst, spec, "post-up", inst.Config.Hooks.PostUp); err != nil {
 		return 0, err
 	}
 	status, err := a.Reconcile(ctx)
@@ -358,6 +358,6 @@ func (a *App) SweepHooks(ctx context.Context, dir string, olderThan time.Duratio
 		return false, nil
 	}
 	inst.extraEnv = []string{"MUTTI_SWEEP_OLDER_THAN=" + strconv.Itoa(int(olderThan.Seconds()))}
-	_, err = a.runHooks(ctx, inst, spec, "sweep", hooks)
+	err = a.runHooks(ctx, inst, spec, "sweep", hooks)
 	return true, err
 }

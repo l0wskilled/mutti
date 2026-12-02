@@ -183,7 +183,7 @@ func (s *server) logs(ctx context.Context, _ *mcp.CallToolRequest, in LogsInput)
 // UpInput configures up.
 type UpInput struct {
 	Dir      string   `json:"dir,omitempty" jsonschema:"worktree directory, absolute or relative to where mutti mcp runs; default: that directory"`
-	Services []string `json:"services,omitempty" jsonschema:"start only these services and what they depend on; default: all"`
+	Services []string `json:"services,omitempty" jsonschema:"start only these services and what they depend on, and on the first up the services the bootstrap runs in; default: all"`
 	Overlays []string `json:"overlays,omitempty" jsonschema:"x-mutti overlays to enable"`
 	Profiles []string `json:"profiles,omitempty" jsonschema:"Compose profiles to enable"`
 	Build    bool     `json:"build,omitempty" jsonschema:"rebuild images before starting"`
@@ -294,7 +294,7 @@ type RunInput struct {
 	Dir      string   `json:"dir,omitempty" jsonschema:"worktree directory, absolute or relative to where mutti mcp runs; default: that directory"`
 	Command  []string `json:"command" jsonschema:"the command, run on the host with MUTTI_URL and the other MUTTI_* variables set, or in service"`
 	Service  string   `json:"service,omitempty" jsonschema:"run the command in a one-off container of this service instead of on the host"`
-	Start    []string `json:"start,omitempty" jsonschema:"start only these services and what they depend on; default: all"`
+	Start    []string `json:"start,omitempty" jsonschema:"start only these services and what they depend on, and on the first up the services the bootstrap runs in; default: all"`
 	Overlays []string `json:"overlays,omitempty" jsonschema:"x-mutti overlays to enable"`
 	Profiles []string `json:"profiles,omitempty" jsonschema:"Compose profiles to enable"`
 	Build    bool     `json:"build,omitempty" jsonschema:"rebuild images before starting"`

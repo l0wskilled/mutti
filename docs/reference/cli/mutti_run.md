@@ -28,7 +28,7 @@ mutti run [flags] -- <command> [args...]
       --overlay strings      enable an x-mutti overlay (repeatable)
       --profile strings      enable a Compose profile (repeatable)
       --service string       run the command in a one-off container of this service
-      --start strings        start only this service and what it depends on (repeatable)
+      --start strings        start only this service and what it depends on, plus the services the bootstrap runs in (repeatable)
   -u, --user string          with --service: run as "host", "service" or user[:group]
 ```
 

@@ -20,7 +20,7 @@ mutti's settings in a Compose file. Every key is optional.
 | `exec.user` | string | "host" (default): the host user's uid:gid, so files in bind mounts belong to you; "service": the image's user; or an explicit user[:group]. |
 | `exec.home` | string | $HOME for commands run as the host user, who has no home in the image. Default /tmp. |
 | `hooks` | object | Commands run inside services at points of an instance's life. |
-| `hooks.bootstrap` | list of object | Once per instance, after its first successful up. |
+| `hooks.bootstrap` | list of object | Once per instance, after its first successful up, all hooks in one go: an up of some services also starts the services these hooks run in, except those of a profile not enabled. |
 | `hooks.bootstrap[].service` | string | Service to run the command in; it must be running. |
 | `hooks.bootstrap[].run` | string | Shell command, run with sh -c inside the service. |
 | `hooks.bootstrap[].user` | string | Like exec.user; empty means exec.user. |

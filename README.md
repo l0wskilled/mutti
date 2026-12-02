@@ -116,7 +116,7 @@ x-mutti:
   ports:
     db: [5432]                   # a fixed host port per instance, for database tools
   hooks:
-    bootstrap:                   # once per instance
+    bootstrap:                   # once per instance, all hooks in one go
       - service: api
         run: composer install && bin/console doctrine:migrations:migrate -n
     post-up:                     # after every up

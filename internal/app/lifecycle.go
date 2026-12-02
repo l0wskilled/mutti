@@ -201,7 +201,15 @@ func (a *App) Up(ctx context.Context, dir string, opts UpOptions) (*UpResult, er
 	if err != nil {
 		return nil, err
 	}
-	if err := a.compose(ctx, spec, upArgs(opts.Build, opts.Services)...); err != nil {
+	_, bootstrapped, err := a.Engine.InspectVolume(ctx, bootstrapVolume(inst.Name))
+	if err != nil {
+		return nil, engineErr(err)
+	}
+	services := opts.Services
+	if !bootstrapped {
+		services = a.withBootstrapServices(inst, spec, services)
+	}
+	if err := a.compose(ctx, spec, upArgs(opts.Build, services)...); err != nil {
 		return nil, err
 	}
 	if err := a.saveSelection(inst, opts.Selection); err != nil {
@@ -209,27 +217,21 @@ func (a *App) Up(ctx context.Context, dir string, opts UpOptions) (*UpResult, er
 	}
 
 	res := &UpResult{Instance: inst}
-	if _, done, err := a.Engine.InspectVolume(ctx, bootstrapVolume(inst.Name)); err != nil {
-		return nil, engineErr(err)
-	} else if !done {
-		skipped, err := a.runHooks(ctx, inst, spec, "bootstrap", inst.Config.Hooks.Bootstrap)
-		if err != nil {
+	if !bootstrapped {
+		if err := a.runBootstrap(ctx, inst, spec); err != nil {
 			return nil, err
 		}
-		// A bootstrap is done when every hook ran; skipped ones run on a later up.
-		if skipped == 0 {
-			if _, err := a.Engine.CreateVolume(ctx, bootstrapVolume(inst.Name), a.labels(inst, RoleBootstrap)); err != nil {
-				return nil, engineErr(err)
-			}
-			res.Bootstrapped = true
+		if _, err := a.Engine.CreateVolume(ctx, bootstrapVolume(inst.Name), a.labels(inst, RoleBootstrap)); err != nil {
+			return nil, engineErr(err)
 		}
+		res.Bootstrapped = true
 	}
 	if opts.afterClone {
-		if _, err := a.runHooks(ctx, inst, spec, "after-clone", inst.Config.Hooks.AfterClone); err != nil {
+		if err := a.runHooks(ctx, inst, spec, "after-clone", inst.Config.Hooks.AfterClone); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := a.runHooks(ctx, inst, spec, "post-up", inst.Config.Hooks.PostUp); err != nil {
+	if err := a.runHooks(ctx, inst, spec, "post-up", inst.Config.Hooks.PostUp); err != nil {
 		return nil, err
 	}
 	status, err := a.Reconcile(ctx)
@@ -379,7 +381,7 @@ func (a *App) resolvePrepared(ctx context.Context, dir string, sel Selection) (*
 // runPreDown runs pre-down hooks. Their failure is reported but does not block tearing down,
 // because a broken service must still be removable.
 func (a *App) runPreDown(ctx context.Context, inst *Instance, spec compose.Spec) {
-	if _, err := a.runHooks(ctx, inst, spec, "pre-down", inst.Config.Hooks.PreDown); err != nil {
+	if err := a.runHooks(ctx, inst, spec, "pre-down", inst.Config.Hooks.PreDown); err != nil {
 		fmt.Fprintf(a.IO.Err, "mutti: %v (continuing)\n", err)
 	}
 }
@@ -393,36 +395,97 @@ func upArgs(build bool, services []string) []string {
 	return append(args, services...)
 }
 
-// runHooks runs hooks in order and returns how many it skipped: a hook needs its service
-// running, which it is not when only some services were started.
-func (a *App) runHooks(ctx context.Context, inst *Instance, spec compose.Spec, kind string, hooks []project.Hook) (int, error) {
-	if len(hooks) == 0 {
-		return 0, nil
+// withBootstrapServices adds the services the bootstrap hooks run in to a selection of services,
+// so the bootstrap runs whole. An empty selection starts every service already. A service of an
+// inactive profile is never added: profiles hold what only starts on request.
+func (a *App) withBootstrapServices(inst *Instance, spec compose.Spec, services []string) []string {
+	if len(services) == 0 {
+		return nil
 	}
+	var extra []string
+	for _, h := range inst.Config.Hooks.Bootstrap {
+		if !slices.Contains(services, h.Service) && !slices.Contains(extra, h.Service) && inactiveProfile(inst, spec, h.Service) == "" {
+			extra = append(extra, h.Service)
+		}
+	}
+	if len(extra) > 0 {
+		fmt.Fprintf(a.IO.Err, "mutti: also starting %s for the bootstrap\n", strings.Join(extra, ", "))
+	}
+	return append(slices.Clone(services), extra...)
+}
+
+// inactiveProfile returns a profile of service when none of its profiles is enabled, else "".
+func inactiveProfile(inst *Instance, spec compose.Spec, service string) string {
+	profiles := inst.Model.Services[service].Profiles
+	if len(profiles) == 0 || slices.Contains(spec.Profiles, "*") || slices.ContainsFunc(profiles, func(p string) bool { return slices.Contains(spec.Profiles, p) }) {
+		return ""
+	}
+	return profiles[0]
+}
+
+// runBootstrap runs the bootstrap hooks, all of them or none: each needs its service running.
+func (a *App) runBootstrap(ctx context.Context, inst *Instance, spec compose.Spec) error {
+	hooks := inst.Config.Hooks.Bootstrap
+	if len(hooks) == 0 {
+		return nil
+	}
+	running, err := a.runningServices(ctx, inst)
+	if err != nil {
+		return err
+	}
+	for i, h := range hooks {
+		if running[h.Service] {
+			continue
+		}
+		hint := "see why with: mutti logs " + h.Service
+		if profile := inactiveProfile(inst, spec, h.Service); profile != "" {
+			hint = fmt.Sprintf("%s is in profile %s: start with --profile %s", h.Service, profile, profile)
+		}
+		return &Error{
+			Code:    CodeHookFailed,
+			Message: fmt.Sprintf("bootstrap hook %d needs %s, which is not running", i+1, h.Service),
+			Hint:    hint,
+		}
+	}
+	return a.runHooks(ctx, inst, spec, "bootstrap", hooks)
+}
+
+func (a *App) runningServices(ctx context.Context, inst *Instance) (map[string]bool, error) {
 	containers, err := a.Engine.ListContainers(ctx, engine.LabelComposeProject+"="+inst.Name)
 	if err != nil {
-		return 0, engineErr(err)
+		return nil, engineErr(err)
 	}
 	running := map[string]bool{}
 	for _, c := range containers {
 		running[c.Labels[engine.LabelComposeService]] = running[c.Labels[engine.LabelComposeService]] || c.State == "running"
 	}
-	skipped := 0
+	return running, nil
+}
+
+// runHooks runs hooks in order. A hook needs its service running, which it is not when only some
+// services were started: it is skipped then.
+func (a *App) runHooks(ctx context.Context, inst *Instance, spec compose.Spec, kind string, hooks []project.Hook) error {
+	if len(hooks) == 0 {
+		return nil
+	}
+	running, err := a.runningServices(ctx, inst)
+	if err != nil {
+		return err
+	}
 	for i, h := range hooks {
 		marker, err := hookMarker(inst, kind, i, h)
 		if err != nil {
-			return skipped, err
+			return err
 		}
 		if marker != "" {
 			if _, done, err := a.Engine.InspectVolume(ctx, marker); err != nil {
-				return skipped, engineErr(err)
+				return engineErr(err)
 			} else if done {
 				continue
 			}
 		}
 		if !running[h.Service] {
 			fmt.Fprintf(a.IO.Err, "mutti: skipping %s hook %d: %s is not running\n", kind, i+1, h.Service)
-			skipped++
 			continue
 		}
 		user := h.User
@@ -431,27 +494,27 @@ func (a *App) runHooks(ctx context.Context, inst *Instance, spec compose.Spec, k
 		}
 		uargs, err := a.userArgs(ctx, inst, user)
 		if err != nil {
-			return skipped, err
+			return err
 		}
 		args := append([]string{"exec", "-T"}, uargs...)
 		args = append(args, h.Service, "sh", "-c", h.Run)
 		code, err := a.Compose.Run(ctx, spec, a.IO, args...)
 		if err != nil {
-			return skipped, err
+			return err
 		}
 		if code != 0 {
-			return skipped, &Error{
+			return &Error{
 				Code:    CodeHookFailed,
 				Message: fmt.Sprintf("%s hook %d (%s: %s) failed with exit code %d", kind, i+1, h.Service, h.Run, code),
 			}
 		}
 		if marker != "" {
 			if err := a.markHook(ctx, inst, marker, hookKey(kind, i)); err != nil {
-				return skipped, err
+				return err
 			}
 		}
 	}
-	return skipped, nil
+	return nil
 }
 
 // userArgs returns the `docker compose exec` flags that run a command as the configured user,

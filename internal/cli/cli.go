@@ -284,7 +284,9 @@ func upCmd(d *Deps, p *printer) *cobra.Command {
 		Use:   "up [service...]",
 		Short: "Start this worktree's instance and wait until it is healthy",
 		Long: `Start this worktree's instance and wait until it is healthy. Given services, start only
-those and what they depend on; hooks of services that do not run are skipped.`,
+those and what they depend on, and on the first up the services the bootstrap runs in
+unless they are in a profile not enabled.
+Other hooks of services that do not run are skipped.`,
 		ValidArgsFunction: completeServices(d),
 		RunE: func(c *cobra.Command, args []string) error {
 			opts.Services = args
@@ -1325,7 +1327,7 @@ mutti commands inside it, such as mutti exec or mutti compose, work on the run's
 	}
 	selectionFlags(c, &opts.Selection)
 	c.Flags().BoolVar(&opts.Build, "build", false, "rebuild images before starting")
-	c.Flags().StringSliceVar(&opts.Services, "start", nil, "start only this service and what it depends on (repeatable)")
+	c.Flags().StringSliceVar(&opts.Services, "start", nil, "start only this service and what it depends on, plus the services the bootstrap runs in (repeatable)")
 	c.Flags().StringVar(&opts.Service, "service", "", "run the command in a one-off container of this service")
 	c.Flags().StringVarP(&opts.User, "user", "u", "", `with --service: run as "host", "service" or user[:group]`)
 	c.Flags().StringVar(&opts.LogsDir, "logs", "", "where to save the services' logs (default .mutti/local/runs/<run id>)")

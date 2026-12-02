@@ -592,18 +592,54 @@ func TestUpSomeServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if up := h.compose.RunsWith("up"); !slices.Equal(up[0], []string{"up", "--detach", "--wait", "--remove-orphans", "web"}) {
+	if up := h.compose.RunsWith("up"); !slices.Equal(up[0], []string{"up", "--detach", "--wait", "--remove-orphans", "web", "worker"}) {
 		t.Fatalf("up %v", up)
 	}
-	// The bootstrap hook's service did not start: skipped, and the bootstrap is not done.
-	if res.Bootstrapped || !strings.Contains(h.stderr.String(), "skipping bootstrap hook 1: worker is not running") {
+	if !res.Bootstrapped || !strings.Contains(h.stderr.String(), "mutti: also starting worker for the bootstrap") {
 		t.Fatalf("bootstrapped=%v stderr %q", res.Bootstrapped, h.stderr.String())
 	}
-	if _, ok, _ := h.eng.InspectVolume(ctx, bootstrapVolume("shop")); ok {
-		t.Fatal("marker written although a hook was skipped")
+	if got := seedRuns(h); got != 1 {
+		t.Fatalf("bootstrap ran %d times", got)
 	}
-	if res, err = h.app.Up(ctx, root, UpOptions{}); err != nil || !res.Bootstrapped {
-		t.Fatalf("full up: %+v %v", res, err)
+
+	if _, err := h.app.Up(ctx, root, UpOptions{Services: []string{"web"}}); err != nil {
+		t.Fatal(err)
+	}
+	if up := h.compose.RunsWith("up"); !slices.Equal(up[1], []string{"up", "--detach", "--wait", "--remove-orphans", "web"}) {
+		t.Fatalf("up after the bootstrap %v", up)
+	}
+	if got := seedRuns(h); got != 1 {
+		t.Fatalf("bootstrap ran %d times", got)
+	}
+}
+
+func TestUpFailsWhenABootstrapServiceDoesNotRun(t *testing.T) {
+	root := newRepo(t, "shop")
+	m := &compose.Model{Services: map[string]compose.Service{"web": {}, "tool": {Profiles: []string{"tools"}}}}
+	m.XMutti = []byte(`{"hooks":{"bootstrap":[{"service":"web","run":"seed"},{"service":"tool","run":"index"}]}}`)
+	h := newHarness(t, m)
+
+	for _, services := range [][]string{nil, {"web"}} {
+		_, err := h.app.Up(ctx, root, UpOptions{Services: services})
+		var e *Error
+		if !errors.As(err, &e) || e.Code != CodeHookFailed || e.Message != "bootstrap hook 2 needs tool, which is not running" ||
+			e.Hint != "tool is in profile tools: start with --profile tools" {
+			t.Fatalf("up %v: got %v", services, err)
+		}
+	}
+	if up := h.compose.RunsWith("up"); slices.Contains(up[len(up)-1], "tool") {
+		t.Fatalf("started a service of an inactive profile: %v", up)
+	}
+	if _, ok, _ := h.eng.InspectVolume(ctx, bootstrapVolume("shop")); ok {
+		t.Fatal("bootstrap marked done")
+	}
+	if got := seedRuns(h); got != 0 {
+		t.Fatalf("ran %d hooks before finding the missing service", got)
+	}
+
+	res, err := h.app.Up(ctx, root, UpOptions{Selection: Selection{Profiles: []string{"tools"}}})
+	if err != nil || !res.Bootstrapped {
+		t.Fatalf("with profile: %+v %v", res, err)
 	}
 }
 
@@ -615,8 +651,27 @@ func TestHooksFailWhenContainersCannotBeListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.eng.FailOn = map[string]error{"ListContainers": engine.ErrUnavailable}
-	if _, err := h.app.runHooks(ctx, inst, compose.Spec{}, "post-up", inst.Config.Hooks.PostUp); appErrCode(err) != CodeDockerUnavailable {
+	if err := h.app.runHooks(ctx, inst, compose.Spec{}, "post-up", inst.Config.Hooks.PostUp); appErrCode(err) != CodeDockerUnavailable {
 		t.Fatal(err)
+	}
+}
+
+func TestBootstrapFailsWhenItsServiceStopped(t *testing.T) {
+	root := newRepo(t, "shop")
+	h := newHarness(t, hookModel()) // bootstrap in worker
+	if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.app.Stop(ctx, root, Selection{}, "worker"); err != nil {
+		t.Fatal(err)
+	}
+	inst, err := h.app.Resolve(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var e *Error
+	if err := h.app.runBootstrap(ctx, inst, compose.Spec{}); !errors.As(err, &e) || e.Hint != "see why with: mutti logs worker" {
+		t.Fatalf("got %v", err)
 	}
 }
 
@@ -826,4 +881,15 @@ func TestHookMarkerFailures(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// seedRuns counts the runs of the bootstrap hook "seed".
+func seedRuns(h *harness) int {
+	n := 0
+	for _, args := range h.compose.RunsWith("exec") {
+		if args[len(args)-1] == "seed" {
+			n++
+		}
+	}
+	return n
 }

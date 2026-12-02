@@ -84,6 +84,21 @@ func TestRunOnTheHost(t *testing.T) {
 	}
 }
 
+func TestRunOfSomeServicesStartsTheBootstrapServices(t *testing.T) {
+	root := newRepo(t, "shop")
+	h, _ := runHarness(t, hookModel()) // bootstrap in worker
+
+	if _, err := h.app.Run(ctx, root, RunOptions{Services: []string{"web"}, Command: []string{"true"}}); err != nil {
+		t.Fatal(err)
+	}
+	if up := h.compose.RunsWith("up"); !slices.Equal(up[0][len(up[0])-2:], []string{"web", "worker"}) {
+		t.Fatalf("up %v", up)
+	}
+	if got := seedRuns(h); got != 1 {
+		t.Fatalf("bootstrap ran %d times", got)
+	}
+}
+
 func TestRunInAService(t *testing.T) {
 	root := newRepo(t, "shop")
 	h, _ := runHarness(t, webModel())

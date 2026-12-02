@@ -5,7 +5,9 @@ Start this worktree's instance and wait until it is healthy
 ### Synopsis
 
 Start this worktree's instance and wait until it is healthy. Given services, start only
-those and what they depend on; hooks of services that do not run are skipped.
+those and what they depend on, and on the first up the services the bootstrap runs in
+unless they are in a profile not enabled.
+Other hooks of services that do not run are skipped.
 
 ```
 mutti up [service...] [flags]

@@ -72,7 +72,8 @@ type Exec struct {
 
 // Hooks are commands run inside services.
 type Hooks struct {
-	// Once per instance, after its first successful up.
+	// Once per instance, after its first successful up, all hooks in one go: an up of some services
+	// also starts the services these hooks run in, except those of a profile not enabled.
 	Bootstrap []Hook `json:"bootstrap,omitempty"`
 	// After every up.
 	PostUp []Hook `json:"post-up,omitempty"`
