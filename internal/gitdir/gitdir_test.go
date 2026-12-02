@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -309,5 +310,33 @@ func TestAddAndRemoveWorktrees(t *testing.T) {
 	info, _, _ := g.Find(ctx, root)
 	if info.MainRoot() != root {
 		t.Errorf("MainRoot %s", info.MainRoot())
+	}
+}
+
+func TestIgnoredDirs(t *testing.T) {
+	root := repo(t, "shop")
+	for name, content := range map[string]string{
+		".gitignore":             "node_modules/\nbuild\n*.log\n",
+		"node_modules/a/x.json":  "{}",
+		"sub/node_modules/y.js":  "",
+		"build/out.txt":          "",
+		"app.log":                "",
+		"src/main.go":            "",
+		"src/with space/x.go":    "",
+		"node_modules/.bin/tool": "",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dirs, err := Git{}.IgnoredDirs(context.Background(), root)
+	if err != nil || !slices.Equal(dirs, []string{"build", "node_modules", "sub", "sub/node_modules"}) {
+		t.Fatalf("IgnoredDirs = %q, %v", dirs, err)
+	}
+	if _, err := (Git{}).IgnoredDirs(context.Background(), t.TempDir()); err == nil {
+		t.Fatal("outside a repository: want error")
 	}
 }

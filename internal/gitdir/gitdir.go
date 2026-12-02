@@ -156,6 +156,22 @@ func (g Git) Branch(ctx context.Context, dir string) (string, error) {
 	return strings.TrimSpace(out), err
 }
 
+// IgnoredDirs returns the untracked directories of the worktree at dir that hold nothing but
+// files git ignores, such as node_modules; "/"-separated and relative to dir.
+func (g Git) IgnoredDirs(ctx context.Context, dir string) ([]string, error) {
+	out, err := g.run(ctx, dir, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z")
+	if err != nil {
+		return nil, err
+	}
+	var dirs []string
+	for entry := range strings.SplitSeq(out, "\x00") {
+		if d, ok := strings.CutSuffix(entry, "/"); ok {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs, nil
+}
+
 func (g Git) run(ctx context.Context, dir string, args ...string) (string, error) {
 	bin := g.Path
 	if bin == "" {

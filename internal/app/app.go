@@ -26,6 +26,7 @@ type Git interface {
 	DeleteBranch(ctx context.Context, dir, branch string) error
 	Dirty(ctx context.Context, dir string) (bool, error)
 	Worktrees(ctx context.Context, commonDir string) ([]gitdir.Worktree, error)
+	IgnoredDirs(ctx context.Context, dir string) ([]string, error)
 }
 
 // Host describes the machine mutti runs on.

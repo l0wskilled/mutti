@@ -191,18 +191,28 @@ func (a *App) repo(ctx context.Context, dir string) (gitdir.Info, error) {
 	return info, nil
 }
 
-// copyInto copies what patterns match in src to the same place in dst. It never overwrites:
-// whatever already exists in dst, e.g. because git tracks it, stays.
+// copyInto copies what patterns match in src to the same place in dst; globs skip .git. It never
+// overwrites: whatever already exists in dst, e.g. because git tracks it, stays.
 func copyInto(src, dst string, patterns []string) ([]string, error) {
+	root, err := os.OpenRoot(src)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
 	var copied []string
 	for _, pattern := range patterns {
-		matches, _ := filepath.Glob(filepath.Join(src, pattern)) // patterns are validated
-		for _, m := range matches {
-			rel, _ := filepath.Rel(src, m) // m is below src
-			target := filepath.Join(dst, rel)
-			if _, err := os.Lstat(target); err == nil {
-				continue
+		var matches []string
+		globWalk(skipDirs{FS: root.FS()}, pattern, func(match string, _ fs.DirEntry) bool {
+			existing, err := os.Lstat(filepath.Join(dst, filepath.FromSlash(match)))
+			if err != nil {
+				matches = append(matches, match)
+				return false // copied whole
 			}
+			return existing.IsDir() // a directory dst has may miss what is below it
+		})
+		for _, match := range matches {
+			rel := filepath.FromSlash(match)
+			m, target := filepath.Join(src, rel), filepath.Join(dst, rel)
 			fi, err := os.Stat(m)
 			if err != nil {
 				return copied, err

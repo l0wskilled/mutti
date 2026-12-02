@@ -473,7 +473,7 @@ func (a *App) runHooks(ctx context.Context, inst *Instance, spec compose.Spec, k
 		return err
 	}
 	for i, h := range hooks {
-		marker, err := hookMarker(inst, kind, i, h)
+		marker, err := a.hookMarker(ctx, inst, kind, i, h)
 		if err != nil {
 			return err
 		}

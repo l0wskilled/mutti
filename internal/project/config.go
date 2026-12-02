@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/bmatcuk/doublestar/v4"
+
 	"github.com/l0wskilled/mutti/internal/compose"
 	"github.com/l0wskilled/mutti/internal/identity"
 )
@@ -56,8 +58,9 @@ type Route struct {
 
 // WorktreeConfig configures new worktrees.
 type WorktreeConfig struct {
-	// Files and directories (globs allowed) that git does not track but a worktree needs, such
-	// as .env.local; copied from the main worktree into new ones, never overwriting.
+	// Files and directories that git does not track but a worktree needs, such as .env.local or
+	// **/.env.local; copied from the main worktree into new ones, never overwriting. Globs use
+	// "/" and "**" for any number of directories.
 	Copy []string `json:"copy,omitempty"`
 }
 
@@ -95,8 +98,11 @@ type Hook struct {
 	Run string `json:"run"`
 	// Like exec.user; empty means exec.user.
 	User string `json:"user,omitempty"`
-	// post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs
-	// only when they or the hook changed since its last successful run, and after a reset.
+	// post-up only: files, directories or globs inside the worktree, such as composer.lock,
+	// migrations or **/package.json; a directory stands for every file below it. Globs skip
+	// .git and the directories git ignores, such as node_modules, unless they name them. The
+	// hook then runs only when they or the hook changed since its last successful run, and
+	// after a reset.
 	WhenChanged []string `json:"when-changed,omitempty"`
 }
 
@@ -130,7 +136,7 @@ func ParseConfig(m *compose.Model) (Config, error) {
 func invalidPatterns(field string, patterns []string) []string {
 	var errs []string
 	for _, pattern := range patterns {
-		if _, err := filepath.Match(pattern, ""); err != nil || filepath.IsAbs(pattern) || strings.HasPrefix(filepath.Clean(pattern), "..") {
+		if !doublestar.ValidatePattern(filepath.ToSlash(pattern)) || filepath.IsAbs(pattern) || strings.HasPrefix(filepath.Clean(pattern), "..") {
 			errs = append(errs, fmt.Sprintf("%s: %q must be a relative path or glob inside the worktree", field, pattern))
 		}
 	}

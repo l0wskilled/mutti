@@ -14,6 +14,7 @@ import (
 	"github.com/l0wskilled/mutti/internal/compose"
 	"github.com/l0wskilled/mutti/internal/compose/composetest"
 	"github.com/l0wskilled/mutti/internal/engine"
+	"github.com/l0wskilled/mutti/internal/gitdir"
 	"github.com/l0wskilled/mutti/internal/project"
 )
 
@@ -654,6 +655,9 @@ func TestHooksFailWhenContainersCannotBeListed(t *testing.T) {
 	if err := h.app.runHooks(ctx, inst, compose.Spec{}, "post-up", inst.Config.Hooks.PostUp); appErrCode(err) != CodeDockerUnavailable {
 		t.Fatal(err)
 	}
+	if err := h.app.runBootstrap(ctx, inst, compose.Spec{}); appErrCode(err) != CodeDockerUnavailable {
+		t.Fatal(err)
+	}
 }
 
 func TestBootstrapFailsWhenItsServiceStopped(t *testing.T) {
@@ -866,18 +870,9 @@ func TestHookMarkerFailures(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	t.Run("unreadable file", func(t *testing.T) {
-		h := setup(t)
-		if err := os.Mkdir(filepath.Join(root, "dir.lock"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = os.Remove(filepath.Join(root, "dir.lock")) })
-		h.compose.ConfigFn = func(compose.Spec) (*compose.Model, error) {
-			m := webModel()
-			m.XMutti = []byte(`{"hooks":{"post-up":[{"service":"web","run":"install","when-changed":["*.lock"]}]}}`)
-			return m, nil
-		}
-		if _, err := h.app.Up(ctx, root, UpOptions{}); err == nil || !strings.Contains(err.Error(), "post-up hook 1") {
+	t.Run("worktree gone", func(t *testing.T) {
+		inst := &Instance{Name: "shop", Root: filepath.Join(t.TempDir(), "gone")}
+		if _, err := newHarness(t, webModel()).app.hookMarker(ctx, inst, "post-up", 0, project.Hook{WhenChanged: []string{"x"}}); err == nil || !strings.Contains(err.Error(), "post-up hook 1") {
 			t.Fatal(err)
 		}
 	})
@@ -892,4 +887,88 @@ func seedRuns(h *harness) int {
 		}
 	}
 	return n
+}
+
+func TestWhenChangedWatchesDirectoriesAndNestedFiles(t *testing.T) {
+	root := newRepo(t, "shop")
+	writeFile(t, filepath.Join(root, "migrations", "v1.sql"), "1")
+	writeFile(t, filepath.Join(root, "migrations", "2026", "v2.sql"), "2")
+	writeFile(t, filepath.Join(root, "packages", "a", "deep", "composer.lock"), "a")
+	if err := os.Symlink(filepath.Join(root, "migrations", "2026"), filepath.Join(root, "migrations", "current")); err != nil {
+		t.Fatal(err)
+	}
+	m := webModel()
+	m.XMutti = []byte(`{"hooks":{"post-up":[{"service":"web","run":"migrate","when-changed":["migrations","packages/**/composer.lock"]}]}}`)
+	h := newHarness(t, m)
+	runs := func() int {
+		t.Helper()
+		h.compose.Runs = nil
+		if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		return len(h.compose.RunsWith("exec"))
+	}
+	if n := runs(); n != 1 {
+		t.Fatalf("first up: %d runs", n)
+	}
+	if n := runs(); n != 0 {
+		t.Fatalf("nothing changed: %d runs", n)
+	}
+	for _, changed := range []string{"migrations/2026/v2.sql", "migrations/2027/v3.sql", "packages/a/deep/composer.lock"} {
+		writeFile(t, filepath.Join(root, changed), "changed")
+		if n := runs(); n != 1 {
+			t.Fatalf("%s changed: %d runs", changed, n)
+		}
+	}
+	if err := os.Remove(filepath.Join(root, "migrations", "current")); err != nil {
+		t.Fatal(err)
+	}
+	if n := runs(); n != 1 {
+		t.Fatalf("symlink removed: %d runs", n)
+	}
+}
+
+type ignoredDirsFail struct{ gitdir.Git }
+
+func (ignoredDirsFail) IgnoredDirs(context.Context, string) ([]string, error) {
+	return nil, errors.New("git exploded")
+}
+
+func TestWhenChangedSkipsDirectoriesGitIgnores(t *testing.T) {
+	root := newRepo(t, "shop")
+	writeFile(t, filepath.Join(root, ".gitignore"), "node_modules/\nvendor/\n")
+	for _, f := range []string{"packages/a/package.json", "node_modules/x/package.json", "packages/a/node_modules/y/package.json", "vendor/autoload.php"} {
+		writeFile(t, filepath.Join(root, f), "1")
+	}
+	m := webModel()
+	m.XMutti = []byte(`{"hooks":{"post-up":[{"service":"web","run":"install","when-changed":["**/package.json","vendor"]}]}}`)
+	h := newHarness(t, m)
+	runs := func() int {
+		t.Helper()
+		h.compose.Runs = nil
+		if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		return len(h.compose.RunsWith("exec"))
+	}
+	if n := runs(); n != 1 {
+		t.Fatalf("first up: %d runs", n)
+	}
+	for _, ignored := range []string{"node_modules/x/package.json", "packages/a/node_modules/y/package.json"} {
+		writeFile(t, filepath.Join(root, ignored), "installed")
+		if n := runs(); n != 0 {
+			t.Fatalf("%s changed: %d runs", ignored, n)
+		}
+	}
+	for _, watched := range []string{"packages/a/package.json", "vendor/autoload.php"} {
+		writeFile(t, filepath.Join(root, watched), "changed")
+		if n := runs(); n != 1 {
+			t.Fatalf("%s changed: %d runs", watched, n)
+		}
+	}
+
+	h.app.Git = ignoredDirsFail{}
+	if _, err := h.app.Up(ctx, root, UpOptions{}); err == nil || !strings.Contains(err.Error(), "post-up hook 1: git exploded") {
+		t.Fatal(err)
+	}
 }

@@ -64,7 +64,7 @@
                     "type": "string"
                   },
                   "type": "array",
-                  "description": "Files and directories (globs allowed) that git does not track but a worktree needs, such\nas .env.local; copied from the main worktree into new ones, never overwriting."
+                  "description": "Files and directories that git does not track but a worktree needs, such as .env.local or\n**/.env.local; copied from the main worktree into new ones, never overwriting. Globs use\n\"/\" and \"**\" for any number of directories."
                 }
               },
               "additionalProperties": false,
@@ -108,7 +108,7 @@
                           "type": "string"
                         },
                         "type": "array",
-                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
+                        "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
                       }
                     },
                     "additionalProperties": false,
@@ -138,7 +138,7 @@
                           "type": "string"
                         },
                         "type": "array",
-                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
+                        "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
                       }
                     },
                     "additionalProperties": false,
@@ -168,7 +168,7 @@
                           "type": "string"
                         },
                         "type": "array",
-                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
+                        "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
                       }
                     },
                     "additionalProperties": false,
@@ -198,7 +198,7 @@
                           "type": "string"
                         },
                         "type": "array",
-                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
+                        "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
                       }
                     },
                     "additionalProperties": false,
@@ -228,7 +228,7 @@
                           "type": "string"
                         },
                         "type": "array",
-                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
+                        "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
                       }
                     },
                     "additionalProperties": false,

@@ -191,19 +191,21 @@ func TestWorktreeAddCopiesUntrackedFiles(t *testing.T) {
 	writeFile(t, filepath.Join(root, "config", "a.json"), "{}")
 	writeFile(t, filepath.Join(root, "config", "b.json"), "{}")
 	writeFile(t, filepath.Join(root, "secrets", "nested", "key"), "k")
+	writeFile(t, filepath.Join(root, "packages", "a", ".env.local"), "A=1")
+	writeFile(t, filepath.Join(root, "packages", "b", "deep", ".env.local"), "B=1")
 	// compose.yml is tracked, so the new worktree has it already: it must stay as git made it.
 	m := webModel()
-	m.XMutti = []byte(`{"worktree":{"copy":[".env.local","config/*.json","secrets","compose.yml","missing.txt"]}}`)
+	m.XMutti = []byte(`{"worktree":{"copy":[".env.local","config/*.json","secrets","compose.yml","missing.txt","packages/**/.env.local"]}}`)
 	h := newHarness(t, m)
 
 	res, err := h.app.WorktreeAdd(ctx, root, WorktreeAddOptions{Name: "x", NoUp: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(res.Copied, []string{".env.local", "config/a.json", "config/b.json", "secrets"}) {
+	if !slices.Equal(res.Copied, []string{".env.local", "config/a.json", "config/b.json", "secrets", "packages/a/.env.local", "packages/b/deep/.env.local"}) {
 		t.Fatalf("copied %v", res.Copied)
 	}
-	for _, f := range []string{".env.local", "config/a.json", "secrets/nested/key"} {
+	for _, f := range []string{".env.local", "config/a.json", "secrets/nested/key", "packages/b/deep/.env.local"} {
 		if _, err := os.Stat(filepath.Join(res.Path, f)); err != nil {
 			t.Errorf("%s: %v", f, err)
 		}
@@ -211,6 +213,47 @@ func TestWorktreeAddCopiesUntrackedFiles(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(res.Path, "compose.yml")); string(b) != "services: {}\n" {
 		t.Errorf("tracked file overwritten: %q", b)
 	}
+}
+
+func TestCopyIntoFillsDirectoriesTheWorktreeHasAlready(t *testing.T) {
+	src := t.TempDir()
+	for _, f := range []string{"config/tracked", "config/local.env", "config/config/x"} {
+		writeFile(t, filepath.Join(src, f), f)
+	}
+	for _, pattern := range []string{"**", "config/**"} {
+		t.Run(pattern, func(t *testing.T) {
+			dst := t.TempDir()
+			writeFile(t, filepath.Join(dst, "config", "tracked"), "checked out")
+			copied, err := copyInto(src, dst, []string{pattern})
+			if err != nil || !slices.Equal(copied, []string{"config/config", "config/local.env"}) {
+				t.Fatalf("copied %v: %v", copied, err)
+			}
+		})
+	}
+}
+
+func TestCopyIntoLeavesWhatTheWorktreeHasInsteadOfADirectory(t *testing.T) {
+	src := t.TempDir()
+	writeFile(t, filepath.Join(src, "a", "x"), "x")
+	t.Run("symlink", func(t *testing.T) {
+		dst, elsewhere := t.TempDir(), t.TempDir()
+		if err := os.Symlink(elsewhere, filepath.Join(dst, "a")); err != nil {
+			t.Fatal(err)
+		}
+		if copied, err := copyInto(src, dst, []string{"**"}); err != nil || len(copied) != 0 {
+			t.Fatalf("copied %v: %v", copied, err)
+		}
+		if entries, _ := os.ReadDir(elsewhere); len(entries) != 0 {
+			t.Fatalf("wrote through the symlink: %v", entries)
+		}
+	})
+	t.Run("file", func(t *testing.T) {
+		dst := t.TempDir()
+		writeFile(t, filepath.Join(dst, "a"), "a file")
+		if copied, err := copyInto(src, dst, []string{"**"}); err != nil || len(copied) != 0 {
+			t.Fatalf("copied %v: %v", copied, err)
+		}
+	})
 }
 
 func TestCopyIntoFailures(t *testing.T) {
@@ -223,7 +266,21 @@ func TestCopyIntoFailures(t *testing.T) {
 		if err := os.Symlink(filepath.Join(src, "nowhere"), filepath.Join(src, "link")); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := copyInto(src, t.TempDir(), []string{"link"}); err == nil {
+		if copied, err := copyInto(src, t.TempDir(), []string{"link"}); err != nil || len(copied) != 0 {
+			t.Fatalf("named: copied %v: %v", copied, err)
+		}
+		if _, err := copyInto(src, t.TempDir(), []string{"lin?"}); err == nil {
+			t.Fatal("globbed: want error")
+		}
+	})
+	t.Run("git's own files", func(t *testing.T) {
+		root := newRepo(t, "shop")
+		if copied, err := copyInto(root, t.TempDir(), []string{"**/HEAD"}); err != nil || len(copied) != 0 {
+			t.Fatalf("copied %v: %v", copied, err)
+		}
+	})
+	t.Run("source gone", func(t *testing.T) {
+		if _, err := copyInto(filepath.Join(src, "gone"), t.TempDir(), []string{"x"}); err == nil {
 			t.Fatal("want error")
 		}
 	})

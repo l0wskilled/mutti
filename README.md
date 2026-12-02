@@ -122,7 +122,7 @@ x-mutti:
     post-up:                     # after every up
       - service: api
         run: composer install
-        when-changed: [composer.lock]  # only when it changed since the last run
+        when-changed: [composer.lock, migrations]  # only when these changed since the last run
   overlays:
     e2e: [compose.e2e.yml]       # mutti up --overlay e2e
   worktree:

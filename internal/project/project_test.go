@@ -131,7 +131,7 @@ func TestParseConfigDefaults(t *testing.T) {
 
 func TestParseConfigFull(t *testing.T) {
 	raw := `{"name":"shop","main":"web","exec":{"user":"service","home":"/home/app"},
-		"hooks":{"bootstrap":[{"service":"api","run":"composer install"}],"post-up":[{"service":"web","run":"true","user":"root","when-changed":["composer.lock"]}],"pre-down":[{"service":"api","run":"bin/stop"}]},
+		"hooks":{"bootstrap":[{"service":"api","run":"composer install"}],"post-up":[{"service":"web","run":"true","user":"root","when-changed":["composer.lock","migrations/**","packages/**/composer.{json,lock}"]}],"pre-down":[{"service":"api","run":"bin/stop"}]},
 		"overlays":{"e2e":["compose.e2e.yml"]}}`
 	c, err := ParseConfig(model(raw, "web", "api"))
 	if err != nil {
@@ -141,7 +141,7 @@ func TestParseConfigFull(t *testing.T) {
 		Name: "shop", Main: "web", Exec: Exec{User: "service", Home: "/home/app"},
 		Hooks: Hooks{
 			Bootstrap: []Hook{{Service: "api", Run: "composer install"}},
-			PostUp:    []Hook{{Service: "web", Run: "true", User: "root", WhenChanged: []string{"composer.lock"}}},
+			PostUp:    []Hook{{Service: "web", Run: "true", User: "root", WhenChanged: []string{"composer.lock", "migrations/**", "packages/**/composer.{json,lock}"}}},
 			PreDown:   []Hook{{Service: "api", Run: "bin/stop"}},
 		},
 		Overlays: map[string][]string{"e2e": {"compose.e2e.yml"}},
@@ -171,6 +171,7 @@ func TestParseConfigRejects(t *testing.T) {
 		`{"worktree":{"copy":["/etc/passwd"]}}`:                                       `worktree.copy: "/etc/passwd" must be a relative path`,
 		`{"worktree":{"copy":["../x"]}}`:                                              `worktree.copy: "../x" must be a relative path`,
 		`{"worktree":{"copy":["[bad"]}}`:                                              `worktree.copy: "[bad" must be a relative path`,
+		`{"worktree":{"copy":["{a,b"]}}`:                                              `worktree.copy: "{a,b" must be a relative path`,
 		`{"hooks":{"post-up":[{"service":"web","run":"x","when-changed":["../x"]}]}}`: `hooks.post-up[0].when-changed: "../x" must be a relative path or glob inside the worktree`,
 		`{"hooks":{"bootstrap":[{"service":"web","run":"x","when-changed":["a"]}]}}`:  `hooks.bootstrap[0].when-changed: only post-up hooks run again`,
 		`{"min-version":"soon"}`:                                                      `min-version "soon" is not a version like 0.3.2`,
