@@ -131,7 +131,7 @@ func TestParseConfigDefaults(t *testing.T) {
 
 func TestParseConfigFull(t *testing.T) {
 	raw := `{"name":"shop","main":"web","exec":{"user":"service","home":"/home/app"},
-		"hooks":{"bootstrap":[{"service":"api","run":"composer install"}],"post-up":[{"service":"web","run":"true","user":"root"}],"pre-down":[{"service":"api","run":"bin/stop"}]},
+		"hooks":{"bootstrap":[{"service":"api","run":"composer install"}],"post-up":[{"service":"web","run":"true","user":"root","when-changed":["composer.lock"]}],"pre-down":[{"service":"api","run":"bin/stop"}]},
 		"overlays":{"e2e":["compose.e2e.yml"]}}`
 	c, err := ParseConfig(model(raw, "web", "api"))
 	if err != nil {
@@ -141,7 +141,7 @@ func TestParseConfigFull(t *testing.T) {
 		Name: "shop", Main: "web", Exec: Exec{User: "service", Home: "/home/app"},
 		Hooks: Hooks{
 			Bootstrap: []Hook{{Service: "api", Run: "composer install"}},
-			PostUp:    []Hook{{Service: "web", Run: "true", User: "root"}},
+			PostUp:    []Hook{{Service: "web", Run: "true", User: "root", WhenChanged: []string{"composer.lock"}}},
 			PreDown:   []Hook{{Service: "api", Run: "bin/stop"}},
 		},
 		Overlays: map[string][]string{"e2e": {"compose.e2e.yml"}},
@@ -156,22 +156,24 @@ func TestParseConfigRejects(t *testing.T) {
 		`{"mian":"web"}`:  `unknown field "mian"`,
 		`{"name":"Shop"}`: `name "Shop" must be a DNS label`,
 		`{"main":"nope"}`: `main: unknown service "nope" (services: web)`,
-		`{"hooks":{"post-up":[{"service":"nope","run":"x"}]}}`:   `hooks.post-up[0].service: unknown service "nope"`,
-		`{"hooks":{"bootstrap":[{"service":"web","run":"  "}]}}`: `hooks.bootstrap[0].run is empty`,
-		`{"overlays":{"e2e":[]}}`:                                `overlays.e2e lists no files`,
-		`{"routes":{"nope":{}}}`:                                 `routes.nope: unknown service "nope"`,
-		`{"routes":{"web":{"host":"Bad Host"}}}`:                 `routes.web.host "Bad Host" must be a DNS label`,
-		`{"routes":{"web":{"path":"api"}}}`:                      `routes.web.path "api" must start with /`,
-		"{\"routes\":{\"web\":{\"path\":\"/a`) || Host(`x\"}}}":  "routes.web.path \"/a`) || Host(`x\" must start with /",
-		`{"routes":{"web":{"path":"/a,b"}}}`:                     `routes.web.path "/a,b" must start with /`,
-		`{"overlays":{"E2E":["x.yml"]}}`:                         `overlays: name "E2E" must be lower case`,
-		`{"overlays":{"../x":["x.yml"]}}`:                        `overlays: name "../x" must be lower case`,
-		`{"ports":{"nope":[5432]}}`:                              `ports.nope: unknown service "nope"`,
-		`{"ports":{"web":[0]}}`:                                  `ports.web: 0 is not a port`,
-		`{"worktree":{"copy":["/etc/passwd"]}}`:                  `worktree.copy: "/etc/passwd" must be a relative path`,
-		`{"worktree":{"copy":["../x"]}}`:                         `worktree.copy: "../x" must be a relative path`,
-		`{"worktree":{"copy":["[bad"]}}`:                         `worktree.copy: "[bad" must be a relative path`,
-		`{"min-version":"soon"}`:                                 `min-version "soon" is not a version like 0.3.2`,
+		`{"hooks":{"post-up":[{"service":"nope","run":"x"}]}}`:                        `hooks.post-up[0].service: unknown service "nope"`,
+		`{"hooks":{"bootstrap":[{"service":"web","run":"  "}]}}`:                      `hooks.bootstrap[0].run is empty`,
+		`{"overlays":{"e2e":[]}}`:                                                     `overlays.e2e lists no files`,
+		`{"routes":{"nope":{}}}`:                                                      `routes.nope: unknown service "nope"`,
+		`{"routes":{"web":{"host":"Bad Host"}}}`:                                      `routes.web.host "Bad Host" must be a DNS label`,
+		`{"routes":{"web":{"path":"api"}}}`:                                           `routes.web.path "api" must start with /`,
+		"{\"routes\":{\"web\":{\"path\":\"/a`) || Host(`x\"}}}":                       "routes.web.path \"/a`) || Host(`x\" must start with /",
+		`{"routes":{"web":{"path":"/a,b"}}}`:                                          `routes.web.path "/a,b" must start with /`,
+		`{"overlays":{"E2E":["x.yml"]}}`:                                              `overlays: name "E2E" must be lower case`,
+		`{"overlays":{"../x":["x.yml"]}}`:                                             `overlays: name "../x" must be lower case`,
+		`{"ports":{"nope":[5432]}}`:                                                   `ports.nope: unknown service "nope"`,
+		`{"ports":{"web":[0]}}`:                                                       `ports.web: 0 is not a port`,
+		`{"worktree":{"copy":["/etc/passwd"]}}`:                                       `worktree.copy: "/etc/passwd" must be a relative path`,
+		`{"worktree":{"copy":["../x"]}}`:                                              `worktree.copy: "../x" must be a relative path`,
+		`{"worktree":{"copy":["[bad"]}}`:                                              `worktree.copy: "[bad" must be a relative path`,
+		`{"hooks":{"post-up":[{"service":"web","run":"x","when-changed":["../x"]}]}}`: `hooks.post-up[0].when-changed: "../x" must be a relative path or glob inside the worktree`,
+		`{"hooks":{"bootstrap":[{"service":"web","run":"x","when-changed":["a"]}]}}`:  `hooks.bootstrap[0].when-changed: only post-up hooks run again`,
+		`{"min-version":"soon"}`:                                                      `min-version "soon" is not a version like 0.3.2`,
 	}
 	for raw, want := range tests {
 		_, err := ParseConfig(model(raw, "web"))

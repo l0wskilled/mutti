@@ -669,3 +669,161 @@ func TestStopAndDownReachServicesStartedByName(t *testing.T) {
 		t.Fatalf("down left the tool %+v: %v", tool(), err)
 	}
 }
+
+func TestPostUpHookRunsWhenItsFilesChanged(t *testing.T) {
+	root := newRepo(t, "shop")
+	writeFile(t, filepath.Join(root, "composer.lock"), "v1")
+	model := func(run string) *compose.Model {
+		m := webModel()
+		m.XMutti = []byte(`{"hooks":{"post-up":[{"service":"web","run":"` + run + `","when-changed":["composer.lock","*.json"]}]}}`)
+		return m
+	}
+	h := newHarness(t, model("install"))
+	installs := func() int {
+		t.Helper()
+		h.compose.Runs = nil
+		if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		return len(h.compose.RunsWith("exec"))
+	}
+	if n := installs(); n != 1 {
+		t.Fatalf("first up: %d runs", n)
+	}
+	if n := installs(); n != 0 {
+		t.Fatalf("nothing changed: %d runs", n)
+	}
+	writeFile(t, filepath.Join(root, "composer.lock"), "v2")
+	if n := installs(); n != 1 {
+		t.Fatalf("file changed: %d runs", n)
+	}
+	writeFile(t, filepath.Join(root, "package.json"), "{}")
+	if n := installs(); n != 1 {
+		t.Fatalf("file added: %d runs", n)
+	}
+	h.compose.ConfigFn = func(compose.Spec) (*compose.Model, error) { return model("install --dev"), nil }
+	if n := installs(); n != 1 {
+		t.Fatalf("hook changed: %d runs", n)
+	}
+	if vols, _ := h.eng.ListVolumes(ctx, engine.LabelRole+"="+RoleHook); len(vols) != 1 {
+		t.Fatalf("markers %+v", vols)
+	}
+
+	h.compose.Runs = nil
+	if _, err := h.app.Reset(ctx, root, UpOptions{}); err != nil || len(h.compose.RunsWith("exec")) != 1 {
+		t.Fatalf("after reset: %v %v", err, h.compose.Runs)
+	}
+
+	h.compose.Exit = func(args []string) int {
+		if slices.Contains(args, "exec") {
+			return 1
+		}
+		return 0
+	}
+	writeFile(t, filepath.Join(root, "composer.lock"), "v3")
+	if _, err := h.app.Up(ctx, root, UpOptions{}); appErrCode(err) != CodeHookFailed {
+		t.Fatal(err)
+	}
+	h.compose.Exit = nil
+	if n := installs(); n != 1 {
+		t.Fatalf("after a failure: %d runs", n)
+	}
+
+	if _, err := h.app.Destroy(ctx, root); err != nil {
+		t.Fatal(err)
+	}
+	if vols, _ := h.eng.ListVolumes(ctx, engine.LabelRole+"="+RoleHook); len(vols) != 0 {
+		t.Fatalf("markers after destroy %+v", vols)
+	}
+}
+
+// hookVolumesFail fails one volume method, only where it touches hook markers.
+type hookVolumesFail struct {
+	engine.Engine
+	method string
+}
+
+func (e hookVolumesFail) fails(method, about string) bool {
+	return e.method == method && strings.Contains(about, "hook")
+}
+
+func (e hookVolumesFail) InspectVolume(ctx context.Context, name string) (engine.Volume, bool, error) {
+	if e.fails("InspectVolume", name) {
+		return engine.Volume{}, false, engine.ErrUnavailable
+	}
+	return e.Engine.InspectVolume(ctx, name)
+}
+
+func (e hookVolumesFail) CreateVolume(ctx context.Context, name string, labels map[string]string) (engine.Volume, error) {
+	if e.fails("CreateVolume", name) {
+		return engine.Volume{}, engine.ErrUnavailable
+	}
+	return e.Engine.CreateVolume(ctx, name, labels)
+}
+
+func (e hookVolumesFail) RemoveVolume(ctx context.Context, name string) error {
+	if e.fails("RemoveVolume", name) {
+		return engine.ErrUnavailable
+	}
+	return e.Engine.RemoveVolume(ctx, name)
+}
+
+func (e hookVolumesFail) ListVolumes(ctx context.Context, filters ...string) ([]engine.Volume, error) {
+	if e.fails("ListVolumes", strings.Join(filters, ",")) {
+		return nil, engine.ErrUnavailable
+	}
+	return e.Engine.ListVolumes(ctx, filters...)
+}
+
+func TestHookMarkerFailures(t *testing.T) {
+	root := newRepo(t, "shop")
+	writeFile(t, filepath.Join(root, "composer.lock"), "v1")
+	m := webModel()
+	m.XMutti = []byte(`{"hooks":{"post-up":[{"service":"web","run":"install","when-changed":["composer.lock"]}]}}`)
+	setup := func(t *testing.T) *harness {
+		h := newHarness(t, m)
+		if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(root, "composer.lock"), t.Name())
+		return h
+	}
+	for _, method := range []string{"InspectVolume", "ListVolumes", "RemoveVolume", "CreateVolume"} {
+		t.Run(method, func(t *testing.T) {
+			h := setup(t)
+			h.app.Engine = hookVolumesFail{Engine: h.eng, method: method}
+			if _, err := h.app.Up(ctx, root, UpOptions{}); appErrCode(err) != CodeDockerUnavailable {
+				t.Fatal(err)
+			}
+		})
+	}
+	t.Run("reset", func(t *testing.T) {
+		h := setup(t)
+		h.app.Engine = hookVolumesFail{Engine: h.eng, method: "ListVolumes"}
+		if _, err := h.app.Reset(ctx, root, UpOptions{}); appErrCode(err) != CodeDockerUnavailable {
+			t.Fatal(err)
+		}
+	})
+	t.Run("destroy", func(t *testing.T) {
+		h := setup(t)
+		h.app.Engine = hookVolumesFail{Engine: h.eng, method: "RemoveVolume"}
+		if _, err := h.app.Destroy(ctx, root); appErrCode(err) != CodeDockerUnavailable {
+			t.Fatal(err)
+		}
+	})
+	t.Run("unreadable file", func(t *testing.T) {
+		h := setup(t)
+		if err := os.Mkdir(filepath.Join(root, "dir.lock"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Remove(filepath.Join(root, "dir.lock")) })
+		h.compose.ConfigFn = func(compose.Spec) (*compose.Model, error) {
+			m := webModel()
+			m.XMutti = []byte(`{"hooks":{"post-up":[{"service":"web","run":"install","when-changed":["*.lock"]}]}}`)
+			return m, nil
+		}
+		if _, err := h.app.Up(ctx, root, UpOptions{}); err == nil || !strings.Contains(err.Error(), "post-up hook 1") {
+			t.Fatal(err)
+		}
+	})
+}

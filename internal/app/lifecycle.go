@@ -328,6 +328,9 @@ func (a *App) Reset(ctx context.Context, dir string, opts UpOptions) (*UpResult,
 	if err := a.Engine.RemoveVolume(ctx, bootstrapVolume(inst.Name)); err != nil {
 		return nil, engineErr(err)
 	}
+	if err := a.removeHookMarkers(ctx, inst.Name); err != nil {
+		return nil, err
+	}
 	return a.Up(ctx, dir, opts)
 }
 
@@ -406,6 +409,17 @@ func (a *App) runHooks(ctx context.Context, inst *Instance, spec compose.Spec, k
 	}
 	skipped := 0
 	for i, h := range hooks {
+		marker, err := hookMarker(inst, kind, i, h)
+		if err != nil {
+			return skipped, err
+		}
+		if marker != "" {
+			if _, done, err := a.Engine.InspectVolume(ctx, marker); err != nil {
+				return skipped, engineErr(err)
+			} else if done {
+				continue
+			}
+		}
 		if !running[h.Service] {
 			fmt.Fprintf(a.IO.Err, "mutti: skipping %s hook %d: %s is not running\n", kind, i+1, h.Service)
 			skipped++
@@ -429,6 +443,11 @@ func (a *App) runHooks(ctx context.Context, inst *Instance, spec compose.Spec, k
 			return skipped, &Error{
 				Code:    CodeHookFailed,
 				Message: fmt.Sprintf("%s hook %d (%s: %s) failed with exit code %d", kind, i+1, h.Service, h.Run, code),
+			}
+		}
+		if marker != "" {
+			if err := a.markHook(ctx, inst, marker, hookKey(kind, i)); err != nil {
+				return skipped, err
 			}
 		}
 	}

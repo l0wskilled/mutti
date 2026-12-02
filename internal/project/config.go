@@ -94,6 +94,9 @@ type Hook struct {
 	Run string `json:"run"`
 	// Like exec.user; empty means exec.user.
 	User string `json:"user,omitempty"`
+	// post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs
+	// only when they or the hook changed since its last successful run, and after a reset.
+	WhenChanged []string `json:"when-changed,omitempty"`
 }
 
 // User values with a special meaning.
@@ -120,6 +123,17 @@ func ParseConfig(m *compose.Model) (Config, error) {
 		c.Exec.Home = "/tmp"
 	}
 	return c, c.validate(m)
+}
+
+// invalidPatterns names the patterns that are no relative path or glob inside the worktree.
+func invalidPatterns(field string, patterns []string) []string {
+	var errs []string
+	for _, pattern := range patterns {
+		if _, err := filepath.Match(pattern, ""); err != nil || filepath.IsAbs(pattern) || strings.HasPrefix(filepath.Clean(pattern), "..") {
+			errs = append(errs, fmt.Sprintf("%s: %q must be a relative path or glob inside the worktree", field, pattern))
+		}
+	}
+	return errs
 }
 
 // xMutti returns the x-mutti block, nil when there is none.
@@ -197,13 +211,13 @@ func (c Config) validate(m *compose.Model) error {
 			if strings.TrimSpace(h.Run) == "" {
 				errs = append(errs, field+".run is empty")
 			}
+			if len(h.WhenChanged) > 0 && kind != "post-up" {
+				errs = append(errs, field+".when-changed: only post-up hooks run again")
+			}
+			errs = append(errs, invalidPatterns(field+".when-changed", h.WhenChanged)...)
 		}
 	}
-	for _, pattern := range c.Worktree.Copy {
-		if _, err := filepath.Match(pattern, ""); err != nil || filepath.IsAbs(pattern) || strings.HasPrefix(filepath.Clean(pattern), "..") {
-			errs = append(errs, fmt.Sprintf("worktree.copy: %q must be a relative path or glob inside the worktree", pattern))
-		}
-	}
+	errs = append(errs, invalidPatterns("worktree.copy", c.Worktree.Copy)...)
 	for name, files := range c.Overlays {
 		if !overlayName.MatchString(name) {
 			errs = append(errs, fmt.Sprintf("overlays: name %q must be lower case letters, digits, '-' and '_'", name))

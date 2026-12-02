@@ -102,6 +102,13 @@
                       "user": {
                         "type": "string",
                         "description": "Like exec.user; empty means exec.user."
+                      },
+                      "when-changed": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
                       }
                     },
                     "additionalProperties": false,
@@ -125,6 +132,13 @@
                       "user": {
                         "type": "string",
                         "description": "Like exec.user; empty means exec.user."
+                      },
+                      "when-changed": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
                       }
                     },
                     "additionalProperties": false,
@@ -148,6 +162,13 @@
                       "user": {
                         "type": "string",
                         "description": "Like exec.user; empty means exec.user."
+                      },
+                      "when-changed": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
                       }
                     },
                     "additionalProperties": false,
@@ -171,6 +192,13 @@
                       "user": {
                         "type": "string",
                         "description": "Like exec.user; empty means exec.user."
+                      },
+                      "when-changed": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
                       }
                     },
                     "additionalProperties": false,
@@ -194,6 +222,13 @@
                       "user": {
                         "type": "string",
                         "description": "Like exec.user; empty means exec.user."
+                      },
+                      "when-changed": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "description": "post-up only: files or globs inside the worktree, such as composer.lock. The hook then runs\nonly when they or the hook changed since its last successful run, and after a reset."
                       }
                     },
                     "additionalProperties": false,
