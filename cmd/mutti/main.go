@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"syscall"
 	"time"
@@ -26,6 +27,7 @@ import (
 	"github.com/l0wskilled/mutti/internal/gitdir"
 	"github.com/l0wskilled/mutti/internal/home"
 	"github.com/l0wskilled/mutti/internal/hostenv"
+	"github.com/l0wskilled/mutti/internal/project"
 )
 
 // Set by the release build (.goreleaser.yaml).
@@ -33,6 +35,17 @@ var (
 	version = "dev"
 	commit  = "none"
 )
+
+// release is mutti's version: the release build's, else the release go install recorded. A plain
+// go build records a pseudo-version, which names no release, so it stays "dev".
+func release(version string, info *debug.BuildInfo, ok bool) string {
+	if version == "dev" && ok && project.IsRelease(info.Main.Version) {
+		return info.Main.Version
+	}
+	return version
+}
+
+var buildInfo, hasBuildInfo = debug.ReadBuildInfo()
 
 func main() {
 	os.Exit(run())
@@ -105,13 +118,14 @@ func run() int {
 			DockerGID:    dockerGID,
 			DockerSocket: hostenv.DockerSocket(os.Getenv, eng.DaemonHost()),
 		},
-		IO:     compose.IO{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
-		Domain: domain,
-		Now:    time.Now,
-		Probe:  probe,
-		Trusts: trustStore{},
+		IO:      compose.IO{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
+		Domain:  domain,
+		Version: release(version, buildInfo, hasBuildInfo),
+		Now:     time.Now,
+		Probe:   probe,
+		Trusts:  trustStore{},
 	}
-	return cli.Run(ctx, cli.Deps{App: a, Dir: cwd, In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Version: version + " (" + commit + ")", OutTTY: term.IsTerminal(int(os.Stdout.Fd()))}, os.Args[1:])
+	return cli.Run(ctx, cli.Deps{App: a, Dir: cwd, In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Version: release(version, buildInfo, hasBuildInfo) + " (" + commit + ")", OutTTY: term.IsTerminal(int(os.Stdout.Fd()))}, os.Args[1:])
 }
 
 // hasIPv6Loopback reports whether ::1 exists, so the router can listen there too.

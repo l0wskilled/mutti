@@ -142,6 +142,23 @@ func TestResolveProjectNameFromXMutti(t *testing.T) {
 	}
 }
 
+func TestResolveChecksMinVersion(t *testing.T) {
+	root := newRepo(t, "shop")
+	m := webModel()
+	m.XMutti = []byte(`{"min-version":"0.4.0","from-the-future":true}`)
+	for version, want := range map[string]string{"0.3.1": CodeMuttiTooOld, "v0.3.9-dev+abc": CodeMuttiTooOld, "0.4.0": CodeInvalidConfig, "dev": CodeInvalidConfig} {
+		h := newHarness(t, m)
+		h.app.Version = version
+		_, err := h.app.Resolve(ctx, root)
+		if appErrCode(err) != want {
+			t.Errorf("%s: %v", version, err)
+		}
+		if want == CodeMuttiTooOld && !strings.Contains(err.Error(), "needs mutti 0.4.0 or newer") {
+			t.Errorf("%s: %v", version, err)
+		}
+	}
+}
+
 func TestResolveUnusableDirectoryNames(t *testing.T) {
 	root := newRepo(t, "___")
 

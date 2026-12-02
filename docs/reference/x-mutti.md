@@ -6,6 +6,7 @@ mutti's settings in a Compose file. Every key is optional.
 
 | Key | Type | Description |
 |---|---|---|
+| `min-version` | string | The oldest mutti release the project works with, e.g. "0.3.2". An older mutti refuses the project with a hint to update, instead of failing later on what it does not know yet. |
 | `name` | string | The project's name, part of every hostname. Default: the main worktree's directory name. |
 | `main` | string | The service behind the instance's main hostname. Default: the service publishing or exposing the most typical web port (80, 3000, 4200, 5173, 8000, 8080). |
 | `routes` | map of object | HTTP routes per service. Default: the main service on the main hostname, every other service publishing or exposing an HTTP port on <service>.<main hostname>. |

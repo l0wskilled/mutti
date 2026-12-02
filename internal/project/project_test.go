@@ -171,12 +171,30 @@ func TestParseConfigRejects(t *testing.T) {
 		`{"worktree":{"copy":["/etc/passwd"]}}`:                  `worktree.copy: "/etc/passwd" must be a relative path`,
 		`{"worktree":{"copy":["../x"]}}`:                         `worktree.copy: "../x" must be a relative path`,
 		`{"worktree":{"copy":["[bad"]}}`:                         `worktree.copy: "[bad" must be a relative path`,
+		`{"min-version":"soon"}`:                                 `min-version "soon" is not a version like 0.3.2`,
 	}
 	for raw, want := range tests {
 		_, err := ParseConfig(model(raw, "web"))
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: want error containing %q, got %v", raw, want, err)
 		}
+	}
+}
+
+func TestMinVersion(t *testing.T) {
+	tests := map[string]string{
+		``:                        "",
+		`{"min-version":"0.3.2"}`: "0.3.2",
+		`{"min-version":"0.9.0","from-the-future":1}`: "0.9.0",
+		`{"min-version":1}`:                           "",
+	}
+	for raw, want := range tests {
+		if got := MinVersion(model(raw, "web")); got != want {
+			t.Errorf("%s: got %q, want %q", raw, got, want)
+		}
+	}
+	if c, err := ParseConfig(model(`{"min-version":"0.3.2"}`, "web")); err != nil || c.MinVersion != "0.3.2" {
+		t.Errorf("parsed %+v, %v", c, err)
 	}
 }
 

@@ -68,6 +68,10 @@ random ports on 127.0.0.1, so copies of the same project never fight over a port
 `mutti init` writes these defaults into the Compose file as an `x-mutti` block to edit from, and
 a section for AI coding agents into `AGENTS.md`.
 
+A project that relies on newer features sets `x-mutti.min-version: "0.3.2"`. An older mutti then
+stops with "this project needs mutti 0.3.2 or newer" instead of failing later on what it does not
+know. Releases before 0.3.2 do not know the key either and stop with `unknown field "min-version"`.
+
 [examples/](examples) has small projects to try: no configuration at all, a single-page app with
 its API on one origin, a full stack with database, hooks and tests, and project commands.
 

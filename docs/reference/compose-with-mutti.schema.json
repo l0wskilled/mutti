@@ -11,6 +11,10 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "$id": "https://github.com/l0wskilled/mutti/x-mutti.schema.json",
           "properties": {
+            "min-version": {
+              "type": "string",
+              "description": "The oldest mutti release the project works with, e.g. \"0.3.2\". An older mutti refuses the\nproject with a hint to update, instead of failing later on what it does not know yet."
+            },
             "name": {
               "type": "string",
               "description": "The project's name, part of every hostname. Default: the main worktree's directory name."

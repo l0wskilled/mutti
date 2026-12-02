@@ -16,6 +16,9 @@ import (
 
 // Config is the x-mutti block of a Compose file. Every field is optional.
 type Config struct {
+	// The oldest mutti release the project works with, e.g. "0.3.2". An older mutti refuses the
+	// project with a hint to update, instead of failing later on what it does not know yet.
+	MinVersion string `json:"min-version,omitempty"`
 	// The project's name, part of every hostname. Default: the main worktree's directory name.
 	Name string `json:"name,omitempty"`
 	// The service behind the instance's main hostname. Default: the service publishing or
@@ -103,10 +106,7 @@ const (
 // typo never silently does nothing.
 func ParseConfig(m *compose.Model) (Config, error) {
 	var c Config
-	if len(m.XMutti) > 0 && !bytes.Equal(m.XMutti, []byte("null")) {
-		// `docker compose config` re-escapes literal "$" as "$$" so its output stays loadable;
-		// x-mutti values are used as they are, so undo that.
-		raw := bytes.ReplaceAll(m.XMutti, []byte("$$"), []byte("$"))
+	if raw := xMutti(m); raw != nil {
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&c); err != nil {
@@ -122,6 +122,31 @@ func ParseConfig(m *compose.Model) (Config, error) {
 	return c, c.validate(m)
 }
 
+// xMutti returns the x-mutti block, nil when there is none.
+func xMutti(m *compose.Model) []byte {
+	if len(m.XMutti) == 0 || bytes.Equal(m.XMutti, []byte("null")) {
+		return nil
+	}
+	// `docker compose config` re-escapes literal "$" as "$$" so its output stays loadable;
+	// x-mutti values are used as they are, so undo that.
+	return bytes.ReplaceAll(m.XMutti, []byte("$$"), []byte("$"))
+}
+
+// MinVersion reads x-mutti.min-version alone, ignoring every other key, so a mutti too old for
+// the rest of the block can still tell. ParseConfig reports a malformed block.
+func MinVersion(m *compose.Model) string {
+	var c struct {
+		MinVersion string `json:"min-version"`
+	}
+	_ = json.Unmarshal(xMutti(m), &c)
+	return c.MinVersion
+}
+
+var releaseVersion = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)
+
+// IsRelease reports whether v names a release, like "0.3.2" or "v0.3.2", not a pre-release.
+func IsRelease(v string) bool { return releaseVersion.MatchString(v) }
+
 // routePath is what a route's path prefix may hold: it ends up in a router rule, so nothing
 // that could end the quoted string there or split the list it travels in as a label.
 var routePath = regexp.MustCompile(`^/[A-Za-z0-9._~/-]*$`)
@@ -136,6 +161,9 @@ func (c Config) validate(m *compose.Model) error {
 	var errs []string
 	if c.Name != "" && !identity.Valid(c.Name) {
 		errs = append(errs, fmt.Sprintf("name %q must be a DNS label (lower case letters, digits, '-')", c.Name))
+	}
+	if c.MinVersion != "" && !IsRelease(c.MinVersion) {
+		errs = append(errs, fmt.Sprintf("min-version %q is not a version like 0.3.2", c.MinVersion))
 	}
 	known := m.ServiceNames()
 	service := func(field, name string) {

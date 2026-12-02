@@ -158,12 +158,36 @@ func (a *App) loadModel(ctx context.Context, inst *Instance) error {
 	if err != nil {
 		return &Error{Code: CodeInvalidConfig, Message: "docker compose cannot read the project", Err: err}
 	}
+	if err := a.checkMinVersion(m); err != nil {
+		return err
+	}
 	cfg, err := project.ParseConfig(m)
 	if err != nil {
 		return &Error{Code: CodeInvalidConfig, Message: "invalid x-mutti configuration", Err: err}
 	}
 	inst.Model, inst.Config = m, cfg
 	return nil
+}
+
+// checkMinVersion refuses a project that needs a newer mutti. It runs before the x-mutti block is
+// parsed, whose newer keys would otherwise fail as unknown.
+func (a *App) checkMinVersion(m *compose.Model) error {
+	// No requirement, a malformed one (ParseConfig reports that) or a build of no release: no check.
+	need, required := parseRelease(project.MinVersion(m))
+	have, released := parseRelease(a.Version)
+	if !required || !released || !have.Less(need) {
+		return nil
+	}
+	return &Error{
+		Code:    CodeMuttiTooOld,
+		Message: fmt.Sprintf("this project needs mutti %s or newer, this is %s", need, have),
+		Hint:    "update mutti: https://github.com/l0wskilled/mutti/releases",
+	}
+}
+
+func parseRelease(s string) (compose.Version, bool) {
+	v, err := compose.ParseVersion(s)
+	return v, err == nil
 }
 
 func (a *App) hostname(inst *Instance) string {
