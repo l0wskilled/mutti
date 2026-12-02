@@ -404,7 +404,7 @@ func (a *App) withBootstrapServices(inst *Instance, spec compose.Spec, services 
 	}
 	var extra []string
 	for _, h := range inst.Config.Hooks.Bootstrap {
-		if !slices.Contains(services, h.Service) && !slices.Contains(extra, h.Service) && inactiveProfile(inst, spec, h.Service) == "" {
+		if !inst.skips(h) && !slices.Contains(services, h.Service) && !slices.Contains(extra, h.Service) && inactiveProfile(inst, spec, h.Service) == "" {
 			extra = append(extra, h.Service)
 		}
 	}
@@ -434,7 +434,7 @@ func (a *App) runBootstrap(ctx context.Context, inst *Instance, spec compose.Spe
 		return err
 	}
 	for i, h := range hooks {
-		if running[h.Service] {
+		if running[h.Service] || inst.skips(h) {
 			continue
 		}
 		hint := "see why with: mutti logs " + h.Service
@@ -449,6 +449,9 @@ func (a *App) runBootstrap(ctx context.Context, inst *Instance, spec compose.Spe
 	}
 	return a.runHooks(ctx, inst, spec, "bootstrap", hooks)
 }
+
+// skips reports whether hook h is left out on inst: in a run, when it skips runs.
+func (inst *Instance) skips(h project.Hook) bool { return h.SkipInRuns && inst.runID != "" }
 
 func (a *App) runningServices(ctx context.Context, inst *Instance) (map[string]bool, error) {
 	containers, err := a.Engine.ListContainers(ctx, engine.LabelComposeProject+"="+inst.Name)
@@ -473,6 +476,9 @@ func (a *App) runHooks(ctx context.Context, inst *Instance, spec compose.Spec, k
 		return err
 	}
 	for i, h := range hooks {
+		if inst.skips(h) {
+			continue
+		}
 		marker, err := a.hookMarker(ctx, inst, kind, i, h)
 		if err != nil {
 			return err

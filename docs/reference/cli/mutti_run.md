@@ -6,7 +6,8 @@ Run a command against a fresh throwaway instance, removed afterwards whatever ha
 
 Start a fresh instance of this worktree's project (own containers, volumes and URL),
 wait until it is healthy, run the command, then save the services' logs and remove the
-instance with all its data. A reaper container removes it even if mutti is killed.
+instance with all its data. A reaper container removes it even if mutti is killed. Its
+bootstrap and post-up hooks run, except those with skip-in-runs.
 
 The command runs on the host with MUTTI_RUN_ID, MUTTI_URL and the other MUTTI_* variables set,
 or with --service in a one-off container of that service. mutti exits with its exit code.

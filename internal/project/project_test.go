@@ -174,6 +174,7 @@ func TestParseConfigRejects(t *testing.T) {
 		`{"worktree":{"copy":["{a,b"]}}`:                                              `worktree.copy: "{a,b" must be a relative path`,
 		`{"hooks":{"post-up":[{"service":"web","run":"x","when-changed":["../x"]}]}}`: `hooks.post-up[0].when-changed: "../x" must be a relative path or glob inside the worktree`,
 		`{"hooks":{"bootstrap":[{"service":"web","run":"x","when-changed":["a"]}]}}`:  `hooks.bootstrap[0].when-changed: only post-up hooks run again`,
+		`{"hooks":{"pre-down":[{"service":"web","run":"x","skip-in-runs":true}]}}`:    `hooks.pre-down[0].skip-in-runs: only bootstrap and post-up hooks run in mutti run`,
 		`{"min-version":"soon"}`:                                                      `min-version "soon" is not a version like 0.3.2`,
 	}
 	for raw, want := range tests {

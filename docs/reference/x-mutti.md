@@ -25,24 +25,29 @@ mutti's settings in a Compose file. Every key is optional.
 | `hooks.bootstrap[].run` | string | Shell command, run with sh -c inside the service. |
 | `hooks.bootstrap[].user` | string | Like exec.user; empty means exec.user. |
 | `hooks.bootstrap[].when-changed` | list of string | post-up only: files, directories or globs inside the worktree, such as composer.lock, migrations or **/package.json; a directory stands for every file below it. Globs skip .git and the directories git ignores, such as node_modules, unless they name them. The hook then runs only when they or the hook changed since its last successful run, and after a reset. |
+| `hooks.bootstrap[].skip-in-runs` | boolean | bootstrap and post-up only: not in mutti run; a run with --start then does not start a bootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind mounts, or that only set up data for development. |
 | `hooks.post-up` | list of object | After every up. |
 | `hooks.post-up[].service` | string | Service to run the command in; it must be running. |
 | `hooks.post-up[].run` | string | Shell command, run with sh -c inside the service. |
 | `hooks.post-up[].user` | string | Like exec.user; empty means exec.user. |
 | `hooks.post-up[].when-changed` | list of string | post-up only: files, directories or globs inside the worktree, such as composer.lock, migrations or **/package.json; a directory stands for every file below it. Globs skip .git and the directories git ignores, such as node_modules, unless they name them. The hook then runs only when they or the hook changed since its last successful run, and after a reset. |
+| `hooks.post-up[].skip-in-runs` | boolean | bootstrap and post-up only: not in mutti run; a run with --start then does not start a bootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind mounts, or that only set up data for development. |
 | `hooks.pre-down` | list of object | Before down, destroy and reset; a failure is reported but does not stop the teardown. |
 | `hooks.pre-down[].service` | string | Service to run the command in; it must be running. |
 | `hooks.pre-down[].run` | string | Shell command, run with sh -c inside the service. |
 | `hooks.pre-down[].user` | string | Like exec.user; empty means exec.user. |
 | `hooks.pre-down[].when-changed` | list of string | post-up only: files, directories or globs inside the worktree, such as composer.lock, migrations or **/package.json; a directory stands for every file below it. Globs skip .git and the directories git ignores, such as node_modules, unless they name them. The hook then runs only when they or the hook changed since its last successful run, and after a reset. |
+| `hooks.pre-down[].skip-in-runs` | boolean | bootstrap and post-up only: not in mutti run; a run with --start then does not start a bootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind mounts, or that only set up data for development. |
 | `hooks.after-clone` | list of object | Instead of bootstrap when the data was copied from another instance (worktree add --data-from): the data needs no setup, the worktree may. |
 | `hooks.after-clone[].service` | string | Service to run the command in; it must be running. |
 | `hooks.after-clone[].run` | string | Shell command, run with sh -c inside the service. |
 | `hooks.after-clone[].user` | string | Like exec.user; empty means exec.user. |
 | `hooks.after-clone[].when-changed` | list of string | post-up only: files, directories or globs inside the worktree, such as composer.lock, migrations or **/package.json; a directory stands for every file below it. Globs skip .git and the directories git ignores, such as node_modules, unless they name them. The hook then runs only when they or the hook changed since its last successful run, and after a reset. |
+| `hooks.after-clone[].skip-in-runs` | boolean | bootstrap and post-up only: not in mutti run; a run with --start then does not start a bootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind mounts, or that only set up data for development. |
 | `hooks.sweep` | list of object | On mutti sweep, with MUTTI_SWEEP_OLDER_THAN in seconds: remove per-run resources the project made inside services, such as test databases named after run ids. |
 | `hooks.sweep[].service` | string | Service to run the command in; it must be running. |
 | `hooks.sweep[].run` | string | Shell command, run with sh -c inside the service. |
 | `hooks.sweep[].user` | string | Like exec.user; empty means exec.user. |
 | `hooks.sweep[].when-changed` | list of string | post-up only: files, directories or globs inside the worktree, such as composer.lock, migrations or **/package.json; a directory stands for every file below it. Globs skip .git and the directories git ignores, such as node_modules, unless they name them. The hook then runs only when they or the hook changed since its last successful run, and after a reset. |
+| `hooks.sweep[].skip-in-runs` | boolean | bootstrap and post-up only: not in mutti run; a run with --start then does not start a bootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind mounts, or that only set up data for development. |
 | `overlays` | map of list of string | Named sets of extra Compose files, enabled with --overlay <name>. Without --overlay, commands other than up and run use the overlays the instance was last started with. |

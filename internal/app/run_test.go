@@ -99,6 +99,32 @@ func TestRunOfSomeServicesStartsTheBootstrapServices(t *testing.T) {
 	}
 }
 
+func TestRunLeavesOutHooksThatSkipRuns(t *testing.T) {
+	root := newRepo(t, "shop")
+	m := webModel()
+	m.XMutti = []byte(`{"hooks":{
+		"bootstrap":[{"service":"worker","run":"seed","skip-in-runs":true}],
+		"post-up":[{"service":"web","run":"warm","skip-in-runs":true}]}}`)
+	h, _ := runHarness(t, m)
+
+	if _, err := h.app.Run(ctx, root, RunOptions{Services: []string{"web"}, Command: []string{"true"}}); err != nil {
+		t.Fatal(err)
+	}
+	if up := h.compose.RunsWith("up")[0]; slices.Contains(up, "worker") {
+		t.Errorf("up %v", up)
+	}
+	if exec := h.compose.RunsWith("exec"); len(exec) != 0 {
+		t.Errorf("hooks ran: %v", exec)
+	}
+
+	if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if exec := h.compose.RunsWith("exec"); len(exec) != 2 {
+		t.Errorf("the instance's own up runs both hooks: %v", exec)
+	}
+}
+
 func TestRunInAService(t *testing.T) {
 	root := newRepo(t, "shop")
 	h, _ := runHarness(t, webModel())

@@ -104,6 +104,10 @@ type Hook struct {
 	// hook then runs only when they or the hook changed since its last successful run, and
 	// after a reset.
 	WhenChanged []string `json:"when-changed,omitempty"`
+	// bootstrap and post-up only: not in mutti run; a run with --start then does not start a
+	// bootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind
+	// mounts, or that only set up data for development.
+	SkipInRuns bool `json:"skip-in-runs,omitempty"`
 }
 
 // User values with a special meaning.
@@ -220,6 +224,9 @@ func (c Config) validate(m *compose.Model) error {
 			}
 			if len(h.WhenChanged) > 0 && kind != "post-up" {
 				errs = append(errs, field+".when-changed: only post-up hooks run again")
+			}
+			if h.SkipInRuns && kind != "bootstrap" && kind != "post-up" {
+				errs = append(errs, field+".skip-in-runs: only bootstrap and post-up hooks run in mutti run")
 			}
 			errs = append(errs, invalidPatterns(field+".when-changed", h.WhenChanged)...)
 		}

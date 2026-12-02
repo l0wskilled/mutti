@@ -100,6 +100,10 @@
                 },
                 "type": "array",
                 "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
+              },
+              "skip-in-runs": {
+                "type": "boolean",
+                "description": "bootstrap and post-up only: not in mutti run; a run with --start then does not start a\nbootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind\nmounts, or that only set up data for development."
               }
             },
             "additionalProperties": false,
@@ -130,6 +134,10 @@
                 },
                 "type": "array",
                 "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
+              },
+              "skip-in-runs": {
+                "type": "boolean",
+                "description": "bootstrap and post-up only: not in mutti run; a run with --start then does not start a\nbootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind\nmounts, or that only set up data for development."
               }
             },
             "additionalProperties": false,
@@ -160,6 +168,10 @@
                 },
                 "type": "array",
                 "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
+              },
+              "skip-in-runs": {
+                "type": "boolean",
+                "description": "bootstrap and post-up only: not in mutti run; a run with --start then does not start a\nbootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind\nmounts, or that only set up data for development."
               }
             },
             "additionalProperties": false,
@@ -190,6 +202,10 @@
                 },
                 "type": "array",
                 "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
+              },
+              "skip-in-runs": {
+                "type": "boolean",
+                "description": "bootstrap and post-up only: not in mutti run; a run with --start then does not start a\nbootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind\nmounts, or that only set up data for development."
               }
             },
             "additionalProperties": false,
@@ -220,6 +236,10 @@
                 },
                 "type": "array",
                 "description": "post-up only: files, directories or globs inside the worktree, such as composer.lock,\nmigrations or **/package.json; a directory stands for every file below it. Globs skip\n.git and the directories git ignores, such as node_modules, unless they name them. The\nhook then runs only when they or the hook changed since its last successful run, and\nafter a reset."
+              },
+              "skip-in-runs": {
+                "type": "boolean",
+                "description": "bootstrap and post-up only: not in mutti run; a run with --start then does not start a\nbootstrap hook's service for it either. For hooks that would touch what a run shares with the instance, such as bind\nmounts, or that only set up data for development."
               }
             },
             "additionalProperties": false,
