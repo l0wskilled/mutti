@@ -8,6 +8,7 @@ import (
 
 	"github.com/l0wskilled/mutti/internal/app"
 	"github.com/l0wskilled/mutti/internal/apptest"
+	"github.com/l0wskilled/mutti/internal/compose"
 	"github.com/l0wskilled/mutti/internal/engine"
 )
 
@@ -191,14 +192,18 @@ func TestManageToolErrors(t *testing.T) {
 	}
 
 	if os.Geteuid() != 0 { // root writes into the locked dir anyway
-		// The first init only shows the changes and sets the environment up; then writing fails.
-		if e := call(t, s, "init", nil, &struct{}{}); e != "" {
-			t.Fatal(e)
-		}
-		if err := os.Chmod(w.Root, 0o555); err != nil {
-			t.Fatal(err)
+		// The dir locks once init has planned the changes, so writing them fails.
+		config := w.Compose.ConfigFn
+		w.Compose.ConfigFn = func(s compose.Spec) (*compose.Model, error) {
+			if strings.Contains(s.Files[0], ".mutti-init-") {
+				if err := os.Chmod(w.Root, 0o555); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return config(s)
 		}
 		e := call(t, s, "init", map[string]any{"apply": true}, &struct{}{})
+		w.Compose.ConfigFn = config
 		_ = os.Chmod(w.Root, 0o755)
 		if !strings.Contains(e, "permission denied") {
 			t.Errorf("init into a locked dir: %q", e)
