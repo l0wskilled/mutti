@@ -144,6 +144,10 @@ func (a *App) runIn(ctx context.Context, inst *Instance, opts RunOptions, res *R
 	if err := a.ensureIngress(ctx, inst); err != nil {
 		return 0, err
 	}
+	// A router that cannot start, e.g. because its ports are taken, fails before a long build.
+	if _, err := a.Reconcile(ctx); err != nil {
+		return 0, err
+	}
 	spec, err := a.prepare(ctx, inst, opts.Selection)
 	if err != nil {
 		return 0, err

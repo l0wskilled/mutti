@@ -567,6 +567,31 @@ func TestRouterRestart(t *testing.T) {
 	}
 }
 
+func TestUpAndRunFailBeforeBuildingWhenTheRouterCannotStart(t *testing.T) {
+	root := newRepo(t, "shop")
+	h, _ := runHarness(t, webModel())
+	h.eng.FailOn = map[string]error{"StartContainer": errors.New("port is already allocated")}
+	if _, err := h.app.Up(ctx, root, UpOptions{Build: true}); appErrCode(err) != CodeRouterFailed {
+		t.Fatalf("up: %v", err)
+	}
+	h.eng.FailOn = nil
+	starts := 0
+	h.eng.OnCall = func(method string) error {
+		if method == "StartContainer" {
+			if starts++; starts > 1 { // the run's reaper starts first
+				return errors.New("port is already allocated")
+			}
+		}
+		return nil
+	}
+	if _, err := h.app.Run(ctx, root, RunOptions{Build: true, Command: []string{"true"}}); appErrCode(err) != CodeRouterFailed {
+		t.Fatalf("run: %v", err)
+	}
+	if up := h.compose.RunsWith("up"); len(up) != 0 {
+		t.Fatalf("built and started anyway: %v", up)
+	}
+}
+
 func TestRefreshRouterOnlyWarns(t *testing.T) {
 	root := newRepo(t, "shop")
 

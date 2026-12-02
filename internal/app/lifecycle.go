@@ -201,6 +201,10 @@ func (a *App) Up(ctx context.Context, dir string, opts UpOptions) (*UpResult, er
 	if err := a.ensureIngress(ctx, inst); err != nil {
 		return nil, err
 	}
+	// A router that cannot start, e.g. because its ports are taken, fails before a long build.
+	if _, err := a.Reconcile(ctx); err != nil {
+		return nil, err
+	}
 	spec, err := a.prepare(ctx, inst, opts.Selection)
 	if err != nil {
 		return nil, err
