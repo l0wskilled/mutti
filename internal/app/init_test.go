@@ -33,11 +33,12 @@ func TestInitWritesXMuttiAndAgents(t *testing.T) {
 		return webModel(), nil
 	}
 
+	h.app.Version = "v0.3.2"
 	plan, err := h.app.Init(ctx, root, InitOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.ComposeFile != filepath.Join(root, "compose.yml") || plan.Draft.Main != "web" || !strings.Contains(plan.XMutti, "x-mutti:\n  main: web\n") {
+	if plan.ComposeFile != filepath.Join(root, "compose.yml") || plan.Draft.Main != "web" || !strings.Contains(plan.XMutti, "x-mutti:\n  min-version: 0.3.2\n  main: web\n") {
 		t.Fatalf("plan %+v", plan)
 	}
 	if len(checked) != 1 || !strings.HasPrefix(checked[0], "# shop\n\n# mutti:") || !strings.HasSuffix(checked[0], "\nservices:\n  web:\n    image: nginx\n") {

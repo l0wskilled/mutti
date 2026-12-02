@@ -19,10 +19,11 @@ import (
 // Draft is the x-mutti block mutti init writes: the main service and the overlays, plus the
 // default routes and suggested fixed ports as comments to edit from.
 type Draft struct {
-	Main     string              `json:"main,omitempty"`
-	Routes   map[string]uint16   `json:"routes,omitempty"`   // service -> container port
-	Overlays map[string][]string `json:"overlays,omitempty"` // name -> files relative to the project dir
-	Ports    map[string][]uint16 `json:"ports,omitempty"`    // suggested fixed ports, written commented out
+	MinVersion string              `json:"minVersion,omitempty"` // the mutti release writing it
+	Main       string              `json:"main,omitempty"`
+	Routes     map[string]uint16   `json:"routes,omitempty"`   // service -> container port
+	Overlays   map[string][]string `json:"overlays,omitempty"` // name -> files relative to the project dir
+	Ports      map[string][]uint16 `json:"ports,omitempty"`    // suggested fixed ports, written commented out
 }
 
 // overlayFile matches compose.<name>.yaml and docker-compose.<name>.yml and their variants.
@@ -65,6 +66,9 @@ func (d Draft) Render() []byte {
 	b.WriteString("# mutti: every key is optional.\n")
 	b.WriteString("# Reference: https://github.com/l0wskilled/mutti/blob/main/docs/reference/x-mutti.md\n")
 	b.WriteString("x-mutti:\n")
+	if d.MinVersion != "" {
+		fmt.Fprintf(&b, "  min-version: %s\n", scalar(d.MinVersion))
+	}
 	if d.Main != "" {
 		fmt.Fprintf(&b, "  main: %s\n", scalar(d.Main))
 	}

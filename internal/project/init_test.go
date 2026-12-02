@@ -47,14 +47,16 @@ func TestNewDraft(t *testing.T) {
 
 func TestDraftRender(t *testing.T) {
 	d := Draft{
-		Main:     "web",
-		Routes:   map[string]uint16{"web": 80, "yes": 8000},
-		Overlays: map[string][]string{"e2e": {"compose.e2e.yml"}},
-		Ports:    map[string][]uint16{"db": {5432, 5433}},
+		MinVersion: "0.3.2",
+		Main:       "web",
+		Routes:     map[string]uint16{"web": 80, "yes": 8000},
+		Overlays:   map[string][]string{"e2e": {"compose.e2e.yml"}},
+		Ports:      map[string][]uint16{"db": {5432, 5433}},
 	}
 	want := `# mutti: every key is optional.
 # Reference: https://github.com/l0wskilled/mutti/blob/main/docs/reference/x-mutti.md
 x-mutti:
+  min-version: 0.3.2
   main: web
   # HTTP routes mutti sets up now; listing routes replaces these defaults:
   # routes:

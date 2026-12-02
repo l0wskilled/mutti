@@ -69,6 +69,10 @@ func (a *App) Init(ctx context.Context, dir string, opts InitOptions) (*InitPlan
 	if err != nil {
 		return nil, err
 	}
+	// A project set up with this release may rely on all it can do.
+	if project.IsRelease(a.Version) {
+		draft.MinVersion = strings.TrimPrefix(a.Version, "v")
+	}
 	plan := &InitPlan{Draft: draft}
 	if len(inst.Model.XMutti) == 0 {
 		if err := a.planCompose(ctx, inst, plan); err != nil {
