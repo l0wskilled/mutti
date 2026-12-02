@@ -50,7 +50,7 @@ func TestUpRunsComposeAndHooks(t *testing.T) {
 
 	env := []string{
 		"--env", "MUTTI_INSTANCE=shop", "--env", "MUTTI_PROJECT=shop", "--env", "MUTTI_WORKTREE=shop",
-		"--env", "MUTTI_HOST_PATH=" + root, "--env", "MUTTI_HOSTNAME=shop.localhost", "--env", "MUTTI_UID=1000", "--env", "MUTTI_GID=1001",
+		"--env", "MUTTI_HOST_PATH=" + root, "--env", "MUTTI_HOSTNAME=shop.localhost", "--env", "MUTTI_ROUTER=mutti-router", "--env", "MUTTI_UID=1000", "--env", "MUTTI_GID=1001",
 		"--env", "MUTTI_DOCKER_SOCKET=/var/run/docker.sock", "--env", "MUTTI_GIT_COMMON_DIR=" + filepath.Join(root, ".git"),
 	}
 	want := [][]string{

@@ -40,12 +40,17 @@ const (
 // ingressNetwork is the name of the network an instance's services and the router share.
 func ingressNetwork(instance string) string { return "mutti-" + instance }
 
+// routerName is the router's container name, which its instances' services resolve it by.
+func (a *App) routerName() string {
+	if v := a.Host.Getenv("MUTTI_ROUTER_NAME"); v != "" {
+		return v
+	}
+	return defaultRouter
+}
+
 // routerSettings reads the router configuration from the environment.
 func (a *App) routerSettings() (router.Settings, error) {
-	s := router.Settings{Name: defaultRouter, HTTPPort: 80, HTTPSPort: 443, IPv6: a.Host.IPv6}
-	if v := a.Host.Getenv("MUTTI_ROUTER_NAME"); v != "" {
-		s.Name = v
-	}
+	s := router.Settings{Name: a.routerName(), HTTPPort: 80, HTTPSPort: 443, IPv6: a.Host.IPv6}
 	for env, port := range map[string]*uint16{"MUTTI_HTTP_PORT": &s.HTTPPort, "MUTTI_HTTPS_PORT": &s.HTTPSPort} {
 		if v := a.Host.Getenv(env); v != "" {
 			n, err := strconv.ParseUint(v, 10, 16)

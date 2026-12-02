@@ -266,10 +266,15 @@ func TestEnvContainsEverything(t *testing.T) {
 	inst := &Instance{Name: "shop-x", Project: "shop", Worktree: "x", Root: "/w", HostPath: "/w", Hostname: "x.shop.localhost"}
 	want := []string{
 		"MUTTI_INSTANCE=shop-x", "MUTTI_PROJECT=shop", "MUTTI_WORKTREE=x", "MUTTI_HOST_PATH=/w",
-		"MUTTI_HOSTNAME=x.shop.localhost", "MUTTI_UID=1000", "MUTTI_GID=1001", "MUTTI_DOCKER_SOCKET=/var/run/docker.sock",
+		"MUTTI_HOSTNAME=x.shop.localhost", "MUTTI_ROUTER=mutti-router", "MUTTI_UID=1000", "MUTTI_GID=1001",
+		"MUTTI_DOCKER_SOCKET=/var/run/docker.sock",
 	}
 	if got := h.app.Env(inst); !slices.Equal(got, want) {
 		t.Fatalf("got %v", got)
+	}
+	h.app.Host.Getenv = env{"MUTTI_ROUTER_NAME": "second"}.get
+	if got := h.app.Env(inst); !slices.Contains(got, "MUTTI_ROUTER=second") {
+		t.Fatalf("with a router of its own: %v", got)
 	}
 	h.app.Host.DockerSocket = ""
 	if got := h.app.Env(inst); slices.ContainsFunc(got, func(kv string) bool { return strings.HasPrefix(kv, "MUTTI_DOCKER_SOCKET=") }) {

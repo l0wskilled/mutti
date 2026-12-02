@@ -199,6 +199,8 @@ func (a *App) hostname(inst *Instance) string {
 
 // Env returns the MUTTI_* variables available to Compose interpolation, hooks and exec.
 // MUTTI_DOCKER_GID is only set when the socket's group is known; use ${MUTTI_DOCKER_GID:-...}.
+// MUTTI_ROUTER is the router's name on the instance's network, for clients inside it that need
+// its address, such as a browser that maps *.localhost to loopback itself.
 // MUTTI_DOCKER_SOCKET is the Docker socket's host path, to mount where a container needs Docker.
 // MUTTI_GIT_COMMON_DIR, the repository's shared git directory, is set inside git: a linked
 // worktree's .git points there, so a container running git mounts it at the same path.
@@ -209,6 +211,7 @@ func (a *App) Env(inst *Instance) []string {
 		"MUTTI_WORKTREE=" + inst.Worktree,
 		"MUTTI_HOST_PATH=" + inst.HostPath,
 		"MUTTI_HOSTNAME=" + inst.Hostname,
+		"MUTTI_ROUTER=" + a.routerName(),
 		"MUTTI_UID=" + strconv.Itoa(a.Host.UID),
 		"MUTTI_GID=" + strconv.Itoa(a.Host.GID),
 	}

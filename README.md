@@ -133,9 +133,11 @@ All keys: [docs/reference/x-mutti.md](docs/reference/x-mutti.md). For completion
 your editor, map your Compose files to
 [docs/reference/compose-with-mutti.schema.json](docs/reference/compose-with-mutti.schema.json).
 
-`MUTTI_INSTANCE`, `MUTTI_HOSTNAME`, `MUTTI_HOST_PATH`, `MUTTI_UID`, `MUTTI_GID`,
-`MUTTI_DOCKER_SOCKET`, `MUTTI_DOCKER_GID` and `MUTTI_GIT_COMMON_DIR` are available for
-interpolation, hooks and `exec`. Two of them are for tool containers:
+`MUTTI_INSTANCE`, `MUTTI_HOSTNAME`, `MUTTI_ROUTER`, `MUTTI_HOST_PATH`, `MUTTI_UID`,
+`MUTTI_GID`, `MUTTI_DOCKER_SOCKET`, `MUTTI_DOCKER_GID` and `MUTTI_GIT_COMMON_DIR` are available
+for interpolation, hooks and `exec`. `MUTTI_ROUTER` is the router's name inside the instance's
+network, for a browser in a container that sends `*.localhost` to loopback itself
+(Chromium: `--host-resolver-rules="MAP ${MUTTI_HOSTNAME} ${MUTTI_ROUTER}, MAP *.${MUTTI_HOSTNAME} ${MUTTI_ROUTER}"`). Two are for tool containers:
 
 ```yaml
 volumes:
