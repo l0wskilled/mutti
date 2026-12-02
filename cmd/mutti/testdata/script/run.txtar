@@ -30,11 +30,12 @@ stdout '^'$MUTTI_TEST_RUN'-run-[0-9a-z]+-[0-9a-f]{8}-db-1$'
 ! exec mutti run -- mutti up
 stderr 'mutti run [0-9a-z]+-[0-9a-f]{8} manages it'
 
-# Only some services: the others and their hooks stay out.
+# Only some services: the bootstrap's service starts too, so the fresh instance is set up whole.
 exec mutti run --start web -- mutti compose ps --services
 stdout '^web$'
-! stdout '^db$'
-stderr 'skipping bootstrap hook 1: db is not running'
+stdout '^db$'
+stderr 'also starting db for the bootstrap'
+stderr 'bootstrap 1/1 db \.\.\. ok'
 
 # Two runs at once, each with its own data.
 exec mutti run --service db -u service -- sh -c 'echo first > /data/mine; sleep 3; cat /data/mine' &
