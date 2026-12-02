@@ -20,6 +20,16 @@ archives:
     files:
       - LICENSE*
 
+# Debian packages; the release workflow also serves them as an apt repository.
+nfpms:
+  - formats: [deb]
+    file_name_template: "{{ .ConventionalFileName }}"
+    maintainer: l0wskilled <hendrik@l0wskilled.de>
+    description: Parallel, isolated Docker Compose environments per worktree
+    homepage: https://github.com/l0wskilled/mutti
+    license: Apache-2.0
+    recommends: [git]
+
 checksum:
   name_template: checksums.txt
 

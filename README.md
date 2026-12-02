@@ -24,7 +24,16 @@ shop-feature-x  running 6/6  feature-x  https://feature-x.shop.localhost  /home/
 
 ## Install
 
-Download the archive for your platform from the
+On Debian, Ubuntu and Linux Mint, from mutti's apt repository, which `apt upgrade` then keeps
+current:
+
+```sh
+curl -fsSL https://l0wskilled.github.io/mutti/apt/mutti.gpg | sudo tee /usr/share/keyrings/mutti.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/mutti.gpg] https://l0wskilled.github.io/mutti/apt stable main" | sudo tee /etc/apt/sources.list.d/mutti.list
+sudo apt update && sudo apt install mutti
+```
+
+Elsewhere, download the archive for your platform from the
 [releases](https://github.com/l0wskilled/mutti/releases), unpack it and put `mutti` on your
 `PATH`. It is a single static binary. Every archive carries a build provenance attestation:
 
