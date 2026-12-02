@@ -233,4 +233,5 @@ $ make docs        # regenerate docs/reference
 ```
 
 A release is a tag `vX.Y.Z` on `main`: the release workflow runs all checks, builds the archives
-and publishes them with their changelog.
+and publishes them with their changelog, then posts the release to Slack (webhook in the
+`SLACK_WEBHOOK` secret).

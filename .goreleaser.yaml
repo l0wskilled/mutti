@@ -29,3 +29,10 @@ snapshot:
 changelog:
   use: git
   sort: asc
+
+announce:
+  slack:
+    enabled: true
+    message_template: |-
+      mutti {{ .Tag }} ist raus: {{ .ReleaseURL }}
+      {{ reverseFilter .ReleaseNotes "^## Changelog" }}
