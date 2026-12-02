@@ -53,7 +53,7 @@ func TestRunBuildsArgvEnvAndDir(t *testing.T) {
 		"arg:compose", "arg:--project-name", "arg:shop-x", "arg:--project-directory", "arg:" + dir,
 		"arg:--file", "arg:compose.yml", "arg:--file", "arg:/state/override.yml",
 		"arg:--profile", "arg:tools", "arg:up", "arg:-d",
-		"env:COMPOSE_FILE=unset", "env:COMPOSE_PROJECT_NAME=unset", "env:COMPOSE_PROFILES=unset",
+		"env:COMPOSE_FILE=", "env:COMPOSE_PROJECT_NAME=", "env:COMPOSE_PROFILES=",
 		"env:KEEP=yes", "env:MUTTI_INSTANCE=shop-x", "pwd:" + dir, "",
 	}, "\n")
 	if diff := cmp.Diff(want, out.String()); diff != "" {

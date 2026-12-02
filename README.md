@@ -140,7 +140,8 @@ group_add: ["${MUTTI_DOCKER_GID:-0}"]
 
 Your shell's variables reach Compose as usual. `COMPOSE_FILE` picks the files as for plain
 Compose; `COMPOSE_PROJECT_NAME` and `COMPOSE_PROFILES` are ignored with a warning, mutti names
-the instance and takes profiles from `--profile`.
+the instance and takes profiles from `--profile`. The project's `.env` file only feeds
+interpolation; its `COMPOSE_*` settings do not apply either.
 
 ### Project commands
 

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os/exec"
 	"slices"
 	"strings"
@@ -114,6 +115,10 @@ func (c CLI) command(ctx context.Context, s *Spec, args []string) (*exec.Cmd, er
 		}
 	}
 	if s != nil {
+		// Set empty rather than left out: Compose would take them from the project's .env file.
+		for _, k := range slices.Sorted(maps.Keys(ownedEnv)) {
+			cmd.Env = append(cmd.Env, k+"=")
+		}
 		cmd.Env = append(cmd.Env, s.Env...)
 		cmd.Dir = s.Dir
 	}
