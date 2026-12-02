@@ -577,6 +577,18 @@ func TestRefreshRouterOnlyWarns(t *testing.T) {
 			t.Fatal("refresh must not start a router")
 		}
 	})
+	t.Run("router stopped", func(t *testing.T) {
+		h := newHarness(t, webModel())
+		if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		h.eng.SetContainerState(routerDetails(t, h).ID, "exited")
+		h.eng.FailOn = map[string]error{"StartContainer": errors.New("port is already allocated")}
+		h.app.refreshRouter(ctx)
+		if routerDetails(t, h).State != "exited" || h.stderr.Len() != 0 {
+			t.Fatalf("refresh started the router: %q", h.stderr.String())
+		}
+	})
 	for name, setup := range map[string]func(h *harness){
 		"bad settings":  func(h *harness) { h.app.Host.Getenv = env{"MUTTI_HTTP_PORT": "x"}.get },
 		"inspect fails": func(h *harness) { h.eng.FailOn = map[string]error{"InspectContainer": engine.ErrUnavailable} },

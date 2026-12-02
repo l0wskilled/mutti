@@ -381,8 +381,8 @@ func everyProfile(s compose.Spec) compose.Spec {
 func (a *App) refreshRouter(ctx context.Context) {
 	s, err := a.routerSettings()
 	if err == nil {
-		var ok bool
-		if _, ok, err = a.Engine.InspectContainer(ctx, s.Name); err == nil && ok {
+		var c engine.ContainerDetails
+		if c, _, err = a.Engine.InspectContainer(ctx, s.Name); err == nil && c.State == "running" {
 			_, err = a.Reconcile(ctx)
 		}
 	}
