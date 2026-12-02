@@ -298,3 +298,23 @@ func TestStatusTellsCompletedOneShotsFromStoppedServices(t *testing.T) {
 		t.Errorf("completed %v", got)
 	}
 }
+
+func TestStatusTellsWhenTheRouterIsDown(t *testing.T) {
+	root := newRepo(t, "shop")
+	h := newHarness(t, routedModel())
+	if st, err := h.app.Status(ctx, root); err != nil || st.Router != nil {
+		t.Fatalf("not started yet: %+v %v", st, err)
+	}
+	if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := h.app.Status(ctx, root); err != nil || st.Router != nil {
+		t.Fatalf("router running: %+v %v", st, err)
+	}
+	router := routerDetails(t, h).ID
+	h.eng.SetContainerState(router, "exited")
+	h.eng.SetRuntime(router, engine.Runtime{Error: "Bind for 127.0.0.1:80 failed: port is already allocated"})
+	if st, err := h.app.Status(ctx, root); err != nil || st.Router == nil || st.Router.Status != CheckFail {
+		t.Fatalf("router down: %+v %v", st, err)
+	}
+}

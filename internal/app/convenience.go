@@ -103,6 +103,9 @@ type InstanceStatus struct {
 	Branch   string          `json:"branch,omitempty"`
 	URL      string          `json:"url,omitempty"`
 	Services []ServiceStatus `json:"services"`
+	// Router is set while a routed service runs but the router does not run as it should: then
+	// none of the URLs answers.
+	Router *Check `json:"router,omitempty"`
 }
 
 // Status describes the instance of dir service by service.
@@ -153,6 +156,11 @@ func (a *App) Status(ctx context.Context, dir string) (*InstanceStatus, error) {
 		ss := byService[name]
 		slices.SortFunc(ss.Ports, func(x, y PortSummary) int { return cmp.Compare(x.ContainerPort, y.ContainerPort) })
 		st.Services = append(st.Services, *ss)
+	}
+	if slices.ContainsFunc(st.Services, func(s ServiceStatus) bool { return s.State == "running" && len(s.URLs) > 0 }) {
+		if check := a.RouterCheck(ctx); check.Status != CheckOK {
+			st.Router = &check
+		}
 	}
 	// The services every up starts come first, then the optional ones by profile.
 	slices.SortStableFunc(st.Services, func(x, y ServiceStatus) int {

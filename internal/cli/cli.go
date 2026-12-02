@@ -464,11 +464,24 @@ interrupted; with --json too, every list is one JSON object on a line of its own
 				return err
 			}
 			p.result(list, func(w io.Writer) { renderList(w, list) })
+			if routed := slices.ContainsFunc(list, func(s app.Summary) bool { return s.Status == app.StatusRunning && len(s.URLs) > 0 }); routed && !p.json {
+				if check := d.App.RouterCheck(c.Context()); check.Status != app.CheckOK {
+					printRouterProblem(d.Err, check)
+				}
+			}
 			return nil
 		},
 	}
 	c.Flags().BoolVarP(&watch, "watch", "w", false, "show the list again whenever an instance changes")
 	return c
+}
+
+// printRouterProblem tells that the router does not run as it should, so no URL answers.
+func printRouterProblem(w io.Writer, check app.Check) {
+	fmt.Fprintf(w, "router: %s\n", check.Detail)
+	if check.Hint != "" {
+		fmt.Fprintf(w, "hint: %s\n", check.Hint)
+	}
 }
 
 // watchSettle is how long watch waits for more events before it shows the list again: an up
@@ -981,6 +994,9 @@ func statusCmd(d *Deps, p *printer) *cobra.Command {
 				fmt.Fprintf(w, " in %s\n", st.Path)
 				if st.URL != "" {
 					fmt.Fprintf(w, "%s\n", st.URL)
+				}
+				if st.Router != nil {
+					printRouterProblem(w, *st.Router)
 				}
 				fmt.Fprintln(w)
 				// A profile column only for projects that have optional services.

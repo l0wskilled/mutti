@@ -1238,3 +1238,19 @@ func TestWarnsAboutIgnoredComposeVariables(t *testing.T) {
 		t.Fatalf("stderr %q", errOut)
 	}
 }
+
+func TestStatusAndListTellWhenTheRouterIsDown(t *testing.T) {
+	w := newWorld(t)
+	w.mustRun("up")
+	router, _, _ := w.eng.InspectContainer(context.Background(), "mutti-router")
+	w.eng.SetContainerState(router.ID, "exited")
+	w.eng.SetRuntime(router.ID, engine.Runtime{Error: "port is already allocated"})
+
+	want := "router: mutti-router on 127.0.0.1:80 (http) and :443 (https), cannot start: port is already allocated\n"
+	if out := w.mustRun("status"); !strings.Contains(out, "https://shop.localhost\n"+want+"hint: another program") {
+		t.Errorf("status: %q", out)
+	}
+	if _, _, errOut := w.run(w.root, "list"); !strings.HasPrefix(errOut, want) {
+		t.Errorf("list: %q", errOut)
+	}
+}
