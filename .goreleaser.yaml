@@ -20,9 +20,9 @@ archives:
     files:
       - LICENSE*
 
-# Debian packages; the release workflow also serves them as an apt repository.
+# Debian and Arch packages; the release workflow also serves them as apt and pacman repositories.
 nfpms:
-  - formats: [deb]
+  - formats: [deb, archlinux]
     file_name_template: "{{ .ConventionalFileName }}"
     maintainer: l0wskilled <hendrik@l0wskilled.de>
     description: Parallel, isolated Docker Compose environments per worktree

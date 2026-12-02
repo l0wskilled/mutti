@@ -33,6 +33,19 @@ echo "deb [signed-by=/usr/share/keyrings/mutti.gpg] https://l0wskilled.github.io
 sudo apt update && sudo apt install mutti
 ```
 
+On Arch Linux, from mutti's pacman repository, which `pacman -Syu` (or `yay`) then keeps current.
+Trust its signing key once:
+
+```sh
+curl -fsSL https://l0wskilled.github.io/mutti/apt/mutti.gpg | sudo pacman-key --add -
+sudo pacman-key --lsign-key 03BFEF0199FE3DB965C2730B9A853C218FF96B10
+printf '[mutti]\nServer = https://l0wskilled.github.io/mutti/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Sy mutti
+```
+
+Why not the AUR? Its registration was closed when mutti wanted in, and its maintainer has been
+sad about it ever since.
+
 Elsewhere, download the archive for your platform from the
 [releases](https://github.com/l0wskilled/mutti/releases), unpack it and put `mutti` on your
 `PATH`. It is a single static binary. Every archive carries a build provenance attestation:

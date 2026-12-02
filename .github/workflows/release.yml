@@ -69,7 +69,7 @@ jobs:
         with:
           subject-checksums: dist/checksums.txt
 
-      # The .deb packages as a signed apt repository on GitHub Pages.
+      # The packages as signed apt and pacman repositories on GitHub Pages.
       - name: Build the apt repository
         env:
           APT_GPG_KEY: ${{ secrets.APT_GPG_KEY }}
@@ -77,6 +77,14 @@ jobs:
           sudo apt-get install -y -qq apt-utils
           gpg --batch --import <<<"$APT_GPG_KEY"
           scripts/apt-repo.sh dist site/apt
+      # repo-add exists on Arch Linux only.
+      - name: Build the pacman repository
+        env:
+          APT_GPG_KEY: ${{ secrets.APT_GPG_KEY }}
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w -e APT_GPG_KEY \
+            archlinux@sha256:2c5ac1ad1892a11f26b77c0de62d15556ab4b11e97c166db9706f13e35ab77a7 \
+            bash -c 'gpg --batch --import <<<"$APT_GPG_KEY" && scripts/pacman-repo.sh dist site/arch'
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
