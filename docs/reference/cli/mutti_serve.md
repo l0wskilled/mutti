@@ -20,16 +20,16 @@ mutti serve [flags]
 ### Options
 
 ```
-  -h, --help       help for serve
-      --open       open the UI in the browser
-      --port int   port on 127.0.0.1 to listen on (default 7477)
+  -h, --help[=true|false]   help for serve
+      --open[=true|false]   open the UI in the browser
+      --port int            port on 127.0.0.1 to listen on (default 7477)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

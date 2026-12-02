@@ -9,17 +9,17 @@ mutti snapshot restore <name> [flags]
 ### Options
 
 ```
-  -h, --help              help for restore
-      --overlay strings   enable an x-mutti overlay (repeatable)
-      --profile strings   enable a Compose profile (repeatable)
-  -y, --yes               do not ask for confirmation
+  -h, --help[=true|false]   help for restore
+      --overlay strings     enable an x-mutti overlay (repeatable)
+      --profile strings     enable a Compose profile (repeatable)
+  -y, --yes[=true|false]    do not ask for confirmation
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

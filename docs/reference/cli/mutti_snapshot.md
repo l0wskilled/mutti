@@ -5,14 +5,14 @@ Save the instance's data and go back to it later
 ### Options
 
 ```
-  -h, --help   help for snapshot
+  -h, --help[=true|false]   help for snapshot
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

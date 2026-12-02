@@ -9,9 +9,9 @@ mutti runs one isolated copy of your Compose project per git worktree and cleans
 ### Options
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-  -h, --help         help for mutti
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+  -h, --help[=true|false]   help for mutti
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

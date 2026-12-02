@@ -25,14 +25,14 @@ mutti prompt [flags]
 ### Options
 
 ```
-  -h, --help   help for prompt
+  -h, --help[=true|false]   help for prompt
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

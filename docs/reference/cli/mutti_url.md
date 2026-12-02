@@ -9,14 +9,14 @@ mutti url [service] [flags]
 ### Options
 
 ```
-  -h, --help   help for url
+  -h, --help[=true|false]   help for url
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

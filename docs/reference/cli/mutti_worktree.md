@@ -5,14 +5,14 @@ Create and remove git worktrees together with their instances
 ### Options
 
 ```
-  -h, --help   help for worktree
+  -h, --help[=true|false]   help for worktree
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

@@ -9,16 +9,16 @@ mutti worktree remove <name|path> [flags]
 ### Options
 
 ```
-      --force   also drop uncommitted changes
-  -h, --help    help for remove
-  -y, --yes     do not ask for confirmation
+      --force[=true|false]   also drop uncommitted changes
+  -h, --help[=true|false]    help for remove
+  -y, --yes[=true|false]     do not ask for confirmation
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

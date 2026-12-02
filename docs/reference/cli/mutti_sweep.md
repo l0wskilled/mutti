@@ -15,15 +15,15 @@ mutti sweep [flags]
 ### Options
 
 ```
-  -h, --help                  help for sweep
+  -h, --help[=true|false]     help for sweep
       --older-than duration   only runs older than this (default 24h0m0s)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

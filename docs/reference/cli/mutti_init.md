@@ -20,17 +20,17 @@ mutti init [flags]
 ### Options
 
 ```
-      --dry-run     only show the changes
-  -h, --help        help for init
-      --no-agents   leave AGENTS.md alone
-  -y, --yes         do not ask for confirmation
+      --dry-run[=true|false]     only show the changes
+  -h, --help[=true|false]        help for init
+      --no-agents[=true|false]   leave AGENTS.md alone
+  -y, --yes[=true|false]         do not ask for confirmation
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

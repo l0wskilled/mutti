@@ -22,21 +22,21 @@ mutti run [flags] -- <command> [args...]
 ### Options
 
 ```
-      --build             rebuild images before starting
-  -h, --help              help for run
-      --logs string       where to save the services' logs (default .mutti/local/runs/<run id>)
-      --overlay strings   enable an x-mutti overlay (repeatable)
-      --profile strings   enable a Compose profile (repeatable)
-      --service string    run the command in a one-off container of this service
-      --start strings     start only this service and what it depends on (repeatable)
-  -u, --user string       with --service: run as "host", "service" or user[:group]
+      --build[=true|false]   rebuild images before starting
+  -h, --help[=true|false]    help for run
+      --logs string          where to save the services' logs (default .mutti/local/runs/<run id>)
+      --overlay strings      enable an x-mutti overlay (repeatable)
+      --profile strings      enable a Compose profile (repeatable)
+      --service string       run the command in a one-off container of this service
+      --start strings        start only this service and what it depends on (repeatable)
+  -u, --user string          with --service: run as "host", "service" or user[:group]
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

@@ -9,22 +9,22 @@ mutti worktree add <name> [flags]
 ### Options
 
 ```
-      --branch string      check out this existing branch (local or remote) instead of creating one
-      --build              rebuild images before starting
-      --data-from string   copy the data of another worktree's instance ("main", a worktree or instance name, or a path) instead of bootstrapping
-      --from string        base of the new branch (default: current HEAD)
-  -h, --help               help for add
-      --no-up              only create the worktree
-      --overlay strings    enable an x-mutti overlay (repeatable)
-      --path string        where to create the worktree
-      --profile strings    enable a Compose profile (repeatable)
+      --branch string        check out this existing branch (local or remote) instead of creating one
+      --build[=true|false]   rebuild images before starting
+      --data-from string     copy the data of another worktree's instance ("main", a worktree or instance name, or a path) instead of bootstrapping
+      --from string          base of the new branch (default: current HEAD)
+  -h, --help[=true|false]    help for add
+      --no-up[=true|false]   only create the worktree
+      --overlay strings      enable an x-mutti overlay (repeatable)
+      --path string          where to create the worktree
+      --profile strings      enable a Compose profile (repeatable)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

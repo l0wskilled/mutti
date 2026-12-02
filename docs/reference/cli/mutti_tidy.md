@@ -9,17 +9,17 @@ mutti tidy [flags]
 ### Options
 
 ```
-  -h, --help             help for tidy
-      --idle duration    also stop running instances unused for this long, e.g. 24h
-      --project string   only this project's instances
-  -y, --yes              do it
+  -h, --help[=true|false]   help for tidy
+      --idle duration       also stop running instances unused for this long, e.g. 24h
+      --project string      only this project's instances
+  -y, --yes[=true|false]    do it
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

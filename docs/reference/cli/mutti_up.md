@@ -14,17 +14,17 @@ mutti up [service...] [flags]
 ### Options
 
 ```
-      --build             rebuild images before starting
-  -h, --help              help for up
-      --overlay strings   enable an x-mutti overlay (repeatable)
-      --profile strings   enable a Compose profile (repeatable)
+      --build[=true|false]   rebuild images before starting
+  -h, --help[=true|false]    help for up
+      --overlay strings      enable an x-mutti overlay (repeatable)
+      --profile strings      enable a Compose profile (repeatable)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

@@ -16,15 +16,15 @@ mutti attach [flags]
 ### Options
 
 ```
-      --detach   disconnect again
-  -h, --help     help for attach
+      --detach[=true|false]   disconnect again
+  -h, --help[=true|false]     help for attach
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

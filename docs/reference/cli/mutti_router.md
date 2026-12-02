@@ -5,14 +5,14 @@ Manage the machine-wide router
 ### Options
 
 ```
-  -h, --help   help for router
+  -h, --help[=true|false]   help for router
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO

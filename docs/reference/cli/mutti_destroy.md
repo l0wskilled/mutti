@@ -9,15 +9,15 @@ mutti destroy [flags]
 ### Options
 
 ```
-  -h, --help   help for destroy
-  -y, --yes    do not ask for confirmation
+  -h, --help[=true|false]   help for destroy
+  -y, --yes[=true|false]    do not ask for confirmation
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -C, --dir string   run as if mutti was started in this directory
-      --json         print machine-readable JSON
+  -C, --dir string          run as if mutti was started in this directory
+      --json[=true|false]   print machine-readable JSON
 ```
 
 ### SEE ALSO
