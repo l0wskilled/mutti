@@ -79,7 +79,7 @@ func TestAPI(t *testing.T) {
 	if _, logs, _ := call[Logs](t, http.MethodGet, ts.URL+"/api/logs"+dir+"&tail=5&service=web"); !strings.Contains(logs.Output, "--tail 5 web") {
 		t.Errorf("logs of one service %q", logs.Output)
 	}
-	if _, done, _ := call[Done](t, http.MethodPost, ts.URL+"/api/restart"+dir+"&service=web"); done.Instance != "shop" || !slices.Equal(w.Compose.Runs[len(w.Compose.Runs)-1], []string{"restart", "web"}) {
+	if _, done, _ := call[Done](t, http.MethodPost, ts.URL+"/api/restart"+dir+"&service=web"); done.Instance != "shop" || !slices.Equal(w.Compose.Runs[len(w.Compose.Runs)-2], []string{"stop", "web"}) {
 		t.Errorf("restart web %+v", done)
 	}
 	if _, done, _ := call[Done](t, http.MethodPost, ts.URL+"/api/stop"+dir+"&service=web"); done.Instance != "shop" || !slices.Equal(w.Compose.Runs[len(w.Compose.Runs)-1], []string{"stop", "web"}) {

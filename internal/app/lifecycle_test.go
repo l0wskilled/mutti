@@ -364,6 +364,7 @@ func TestStopDownDestroyFailures(t *testing.T) {
 	root := newRepo(t, "shop")
 	cmds := map[string]func(h *harness) error{
 		"stop":    func(h *harness) error { _, err := h.app.Stop(ctx, root, Selection{}); return err },
+		"restart": func(h *harness) error { _, err := h.app.Restart(ctx, root, Selection{}, "web"); return err },
 		"down":    func(h *harness) error { _, err := h.app.Down(ctx, root, Selection{}); return err },
 		"destroy": func(h *harness) error { _, err := h.app.Destroy(ctx, root); return err },
 	}
@@ -657,6 +658,62 @@ func TestHooksFailWhenContainersCannotBeListed(t *testing.T) {
 	}
 	if err := h.app.runBootstrap(ctx, inst, compose.Spec{}); appErrCode(err) != CodeDockerUnavailable {
 		t.Fatal(err)
+	}
+}
+
+func TestRestartReturnsOnceTheServicesAreHealthyAgain(t *testing.T) {
+	root := newRepo(t, "shop")
+	h := newHarness(t, hookModel())
+	if _, err := h.app.Up(ctx, root, UpOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.app.Stop(ctx, root, Selection{}, "worker"); err != nil {
+		t.Fatal(err)
+	}
+	h.compose.Runs = nil
+	if _, err := h.app.Restart(ctx, root, Selection{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.app.Restart(ctx, root, Selection{}, "web"); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{
+		{"stop", "web"},
+		{"up", "--wait", "--no-recreate", "--no-deps", "--no-build", "web"},
+		{"stop", "web"},
+		{"up", "--wait", "--no-recreate", "--no-deps", "--no-build", "web"},
+	}
+	if diff := cmp.Diff(want, h.compose.Runs); diff != "" {
+		t.Fatalf("runs (-want +got):\n%s", diff)
+	}
+	inst, err := h.app.Resolve(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if running, _ := h.app.runningServices(ctx, inst); !running["web"] || running["worker"] {
+		t.Fatalf("running after the restart: %v", running)
+	}
+
+	if _, err := h.app.Stop(ctx, root, Selection{}); err != nil {
+		t.Fatal(err)
+	}
+	h.compose.Runs = nil
+	if _, err := h.app.Restart(ctx, root, Selection{}); err != nil || len(h.compose.Runs) != 0 {
+		t.Fatalf("nothing running, nothing to restart: %v %v", h.compose.Runs, err)
+	}
+
+	h.compose.Exit = func(args []string) int { return map[string]int{"up": 1}[args[0]] }
+	if _, err := h.app.Restart(ctx, root, Selection{}, "web"); appErrCode(err) != CodeComposeFailed {
+		t.Fatalf("waiting fails: %v", err)
+	}
+	h.eng.OnCall = func(method string) error {
+		if method == "ListContainers" {
+			return engine.ErrUnavailable
+		}
+		return nil
+	}
+	if _, err := h.app.Restart(ctx, root, Selection{}); appErrCode(err) != CodeDockerUnavailable {
+		t.Fatalf("docker gone: %v", err)
 	}
 }
 

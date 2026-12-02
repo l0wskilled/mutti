@@ -1,6 +1,6 @@
 ## mutti restart
 
-Restart the instance's containers, or some services'
+Restart the instance's running services, or the given ones, and wait until they are healthy
 
 ```
 mutti restart [service...] [flags]

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -259,9 +260,38 @@ func (a *App) Stop(ctx context.Context, dir string, sel Selection, services ...s
 	return a.serviceCommand(ctx, dir, sel, "stop", services)
 }
 
-// Restart restarts the instance's running containers, or those of the given services.
+// Restart restarts the instance's running services, or the given ones, and returns once they
+// are running or healthy again, as up does: until then the router would answer with errors.
 func (a *App) Restart(ctx context.Context, dir string, sel Selection, services ...string) (*Instance, error) {
-	return a.serviceCommand(ctx, dir, sel, "restart", services)
+	inst, spec, err := a.resolvePrepared(ctx, dir, sel)
+	if err != nil {
+		return nil, err
+	}
+	if len(services) == 0 {
+		running, err := a.runningServices(ctx, inst)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range slices.Sorted(maps.Keys(running)) {
+			if running[s] {
+				services = append(services, s)
+			}
+		}
+		if len(services) == 0 {
+			return inst, nil
+		}
+	}
+	// Stop, then start through up, which unlike restart waits; a one-off job thus runs once, and
+	// the containers' images exist already.
+	spec = everyProfile(spec)
+	if err := a.compose(ctx, spec, append([]string{"stop"}, services...)...); err != nil {
+		return nil, err
+	}
+	if err := a.compose(ctx, spec, append([]string{"up", "--wait", "--no-recreate", "--no-deps", "--no-build"}, services...)...); err != nil {
+		return nil, err
+	}
+	a.refreshRouter(ctx)
+	return inst, nil
 }
 
 // serviceCommand runs a Compose command that acts on existing containers, such as stop.

@@ -369,7 +369,7 @@ func stopCmd(d *Deps, p *printer) *cobra.Command {
 }
 
 func restartCmd(d *Deps, p *printer) *cobra.Command {
-	return servicesCmd(d, p, "restart", "Restart the instance's containers, or some services'", "restarted", d.App.Restart)
+	return servicesCmd(d, p, "restart", "Restart the instance's running services, or the given ones, and wait until they are healthy", "restarted", d.App.Restart)
 }
 
 func downCmd(d *Deps, p *printer) *cobra.Command {

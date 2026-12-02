@@ -86,8 +86,15 @@ func (f *Fake) Run(ctx context.Context, s compose.Spec, io compose.IO, args ...s
 		}
 	}
 	project := engine.LabelComposeProject + "=" + s.Project
-	switch args[0] {
-	case "up":
+	switch {
+	case args[0] == "up" && slices.Contains(args, "--no-recreate"):
+		// Starts the named services' existing containers.
+		for _, c := range f.enabledContainers(ctx, s) {
+			if slices.Contains(args, c.Labels[engine.LabelComposeService]) {
+				f.Eng.SetContainerState(c.ID, "running")
+			}
+		}
+	case args[0] == "up":
 		m, _ := f.ConfigFn(s)
 		o, err := readOverride(s.Files)
 		if err != nil {
@@ -146,14 +153,14 @@ func (f *Fake) Run(ctx context.Context, s compose.Spec, io compose.IO, args ...s
 			}
 		}
 		_, _ = f.Eng.CreateVolume(ctx, s.Project+"_data", map[string]string{engine.LabelComposeProject: s.Project, "com.docker.compose.volume": "data"})
-	case "stop", "restart":
+	case args[0] == "stop" || args[0] == "restart":
 		state := map[string]string{"stop": "exited", "restart": "running"}[args[0]]
 		for _, c := range f.enabledContainers(ctx, s) {
 			if named := args[1:]; len(named) == 0 || slices.Contains(named, c.Labels[engine.LabelComposeService]) {
 				f.Eng.SetContainerState(c.ID, state)
 			}
 		}
-	case "down":
+	case args[0] == "down":
 		for _, c := range f.enabledContainers(ctx, s) {
 			_ = f.Eng.RemoveContainer(ctx, c.ID)
 		}

@@ -34,7 +34,7 @@ mutti runs one isolated copy of your Compose project per git worktree and cleans
 * [mutti prompt](mutti_prompt.md)	 - Print a short state line for your shell prompt (empty outside an instance)
 * [mutti rename](mutti_rename.md)	 - Give this worktree's instance a new name
 * [mutti reset](mutti_reset.md)	 - Delete the instance's data and start it fresh (bootstrap runs again)
-* [mutti restart](mutti_restart.md)	 - Restart the instance's containers, or some services'
+* [mutti restart](mutti_restart.md)	 - Restart the instance's running services, or the given ones, and wait until they are healthy
 * [mutti router](mutti_router.md)	 - Manage the machine-wide router
 * [mutti run](mutti_run.md)	 - Run a command against a fresh throwaway instance, removed afterwards whatever happens
 * [mutti run-id](mutti_run-id.md)	 - Print a new run id (sortable, carries its time), for naming per-run resources
