@@ -1,6 +1,6 @@
 name: CI
 
-# Tags run the same checks in the release workflow; PR branches through pull_request.
+# Tags run in the release workflow, which waits for this one; PR branches through pull_request.
 on:
   push:
     branches: [main]
@@ -9,8 +9,9 @@ on:
 permissions:
   contents: read
 
+# The jobs run side by side; together they are the git hooks' gates plus Compose compatibility.
 jobs:
-  check:
+  static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,13 +25,10 @@ jobs:
             go.sum
             tools/go.sum
 
-      # The same gates as the git hooks: format, vet, lint, unit + integration tests with the
-      # coverage gate, end-to-end tests against Docker, and every platform compiles.
-      - run: scripts/ci-docker-pools.sh
+      # Format, generated docs, vet, lint, known vulnerabilities, every platform compiles.
+      - run: make fmt docs-check vet lint vuln cross
 
-      - run: make E2E_PARALLEL=6 gate test-e2e cross vuln
-
-  compat:
+  cover:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,7 +37,45 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # Integration and e2e tests against the oldest Compose mutti supports.
+      # Unit and integration tests against Docker, with the 100% coverage gate.
+      - run: make cover
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
       - run: scripts/ci-docker-pools.sh
 
-      - run: make E2E_PARALLEL=6 test-compat
+      # End-to-end tests with the real binary.
+      - run: make E2E_PARALLEL=6 test-e2e
+
+  compat-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Integration tests against the oldest Compose mutti supports.
+      - run: make test-compat COMPAT_TESTS=test-integration
+
+  compat-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - run: scripts/ci-docker-pools.sh
+
+      # End-to-end tests against the oldest Compose mutti supports.
+      - run: make test-compat COMPAT_TESTS=test-e2e E2E_PARALLEL=6

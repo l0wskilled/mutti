@@ -33,12 +33,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          jobs=$(yq -o=json '.jobs | keys' .github/workflows/ci.yml)
           for _ in $(seq 60); do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" --jq '
-              [.check_runs[] | select(.name == "check" or .name == "compat")] as $runs
-              | if ($runs | length) < 2 or any($runs[]; .status != "completed") then "running"
-                elif all($runs[]; .conclusion == "success") then "passed"
-                else "failed" end')
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" |
+              jq -r --argjson jobs "$jobs" '
+                [.check_runs[] | select(.name as $n | $jobs | index($n))] as $runs
+                | if ($runs | length) < ($jobs | length) or any($runs[]; .status != "completed") then "running"
+                  elif all($runs[]; .conclusion == "success") then "passed"
+                  else "failed" end')
             case "$state" in
               passed) exit 0 ;;
               failed) echo "::error::CI failed on $GITHUB_SHA"; exit 1 ;;

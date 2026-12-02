@@ -47,13 +47,15 @@ E2E_PARALLEL ?= 2
 test-e2e:
 	go test -parallel $(E2E_PARALLEL) -tags e2e ./cmd/mutti
 
-## test-compat: integration and e2e tests against the oldest supported Compose (COMPOSE_VERSION)
+## test-compat: integration and e2e tests against the oldest supported Compose (COMPOSE_VERSION);
+## COMPAT_TESTS picks one of them
 COMPOSE_VERSION ?= 2.24.4
 COMPOSE_DIR := bin/compose-$(COMPOSE_VERSION)
+COMPAT_TESTS ?= test-integration test-e2e
 test-compat: $(COMPOSE_DIR)/cli-plugins/docker-compose
 	DOCKER_CONFIG=$(CURDIR)/$(COMPOSE_DIR) docker compose version
 	# -count=1: the test cache does not see DOCKER_CONFIG, only the docker CLI reads it.
-	DOCKER_CONFIG=$(CURDIR)/$(COMPOSE_DIR) GOFLAGS=-count=1 $(MAKE) test-integration test-e2e
+	DOCKER_CONFIG=$(CURDIR)/$(COMPOSE_DIR) GOFLAGS=-count=1 $(MAKE) $(COMPAT_TESTS)
 
 $(COMPOSE_DIR)/cli-plugins/docker-compose:
 	mkdir -p $(@D)
