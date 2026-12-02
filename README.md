@@ -118,7 +118,8 @@ x-mutti:
   hooks:
     bootstrap:                   # once per instance, all hooks in one go
       - service: api
-        run: composer install && bin/console doctrine:migrations:migrate -n
+        run: bin/console doctrine:fixtures:load -n
+        skip-in-runs: true       # not in mutti run, whose tests bring their own data
     post-up:                     # after every up
       - service: api
         run: composer install
@@ -128,6 +129,12 @@ x-mutti:
   worktree:
     copy: [.env.local]           # copied into new worktrees
 ```
+
+mutti's hooks are for what Compose has no notion of: once per instance, only when files
+changed, not in runs. What Compose does itself belongs there: a migration that services must
+wait for is a one-shot service they depend on with `condition: service_completed_successfully`,
+and a command for every start or stop of a container is a Compose `post_start` or `pre_stop`
+hook (Compose 2.30 or newer).
 
 All keys: [docs/reference/x-mutti.md](docs/reference/x-mutti.md). For completion and checks in
 your editor, map your Compose files to
@@ -145,6 +152,9 @@ volumes:
   - ${MUTTI_GIT_COMMON_DIR}:${MUTTI_GIT_COMMON_DIR}         # git in a linked worktree
 group_add: ["${MUTTI_DOCKER_GID:-0}"]
 ```
+
+Compose's own `use_api_socket: true` always mounts `/var/run/docker.sock`, which is not where a
+rootless daemon listens; `${MUTTI_DOCKER_SOCKET}` is.
 
 Your shell's variables reach Compose as usual. `COMPOSE_FILE` picks the files as for plain
 Compose; `COMPOSE_PROJECT_NAME` and `COMPOSE_PROFILES` are ignored with a warning, mutti names
